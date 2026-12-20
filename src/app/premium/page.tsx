@@ -1,17 +1,36 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import Script from "next/script";
 import { motion } from "framer-motion";
 import {
-  Crown, Check, Zap, Shield, BarChart3, Globe, Newspaper,
+  Crown, Check, Zap, Shield, BarChart3,
   Star, Sparkles, Lock, TrendingUp, Eye, Headphones,
-  Mic, Video, Database, Bell, FileText, Radio, Cpu,
+  Database, Bell, FileText, Radio, Cpu,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
+import AuthModal from "@/components/AuthModal";
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: {
+      key: string;
+      amount: number;
+      currency: string;
+      name: string;
+      description: string;
+      image?: string;
+      order_id: string;
+      prefill?: { name?: string; email?: string };
+      theme?: { color: string };
+      modal?: { ondismiss?: () => void };
+      handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => void | Promise<void>;
+    }) => { open: () => void; on: (event: string, callback: () => void) => void };
+  }
+}
 
 // ─── Ultra Design Tokens ──────────────────────────────────
 const ULTRA = {
@@ -108,9 +127,13 @@ const STATS = [
 ];
 
 export default function UltraPage() {
-  const { isLoggedIn, userName } = useAuth();
+  const { isLoggedIn, authLoading, firebaseUser, userName, userEmail, premiumPlan, isPremium, setPremiumAccess } = useAuth();
   const { t } = useLanguage();
   const [loading, setLoading] = useState<string | null>(null);
+  const [pendingPlan, setPendingPlan] = useState<"monthly" | "annual" | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [checkoutReady, setCheckoutReady] = useState(false);
+  const [paymentState, setPaymentState] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [particles, setParticles] = useState<{ x: number; y: number; size: number; delay: number }[]>([]);
 
   useEffect(() => {
@@ -122,54 +145,92 @@ export default function UltraPage() {
     })));
   }, []);
 
-  async function handleSubscribe(planId: string, amount: number) {
-    if (!isLoggedIn) {
-      alert(t("Please sign in first", "पहले साइन इन करें"));
+  async function startCheckout(planId: "monthly" | "annual") {
+    if (!firebaseUser) return;
+    if (!checkoutReady || !window.Razorpay) {
+      setPaymentState({ type: "error", text: "Secure checkout is still loading. Please try again in a moment." });
       return;
     }
-    if (amount === 0) return;
     setLoading(planId);
+    setPaymentState(null);
     try {
+      const token = await firebaseUser.getIdToken();
       const res = await fetch("/api/premium/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, amount }),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ planId }),
       });
       const order = await res.json();
-      if (!order.id) { alert("Failed to create order"); setLoading(null); return; }
+      if (!res.ok || !order.id) {
+        setPaymentState({ type: "error", text: order.error || "Could not start payment. Please try again." });
+        return;
+      }
       const options = {
         key: order.razorpayKey,
         amount: order.amount,
         currency: "INR",
         name: "LoktantraVani",
-        description: `${planId === "monthly" ? "Ultra Monthly" : "Ultra Pro Annual"} Subscription`,
+        description: order.planName,
         image: "https://loktantravani.in/og-image.png",
         order_id: order.id,
-        handler: async (response: any) => {
-          const verifyRes = await fetch("/api/premium/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...response, planId }),
-          });
-          const result = await verifyRes.json();
-          if (result.success) {
-            alert(t("Welcome to Ultra! ⚡", "अल्ट्रा में स्वागत है! ⚡"));
-            window.location.reload();
+        handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          setLoading(planId);
+          try {
+            const verifyRes = await fetch("/api/premium/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${await firebaseUser.getIdToken()}` },
+              body: JSON.stringify(response),
+            });
+            const result = await verifyRes.json();
+            if (!verifyRes.ok || !result.success) throw new Error(result.error || "We could not verify the payment.");
+            setPremiumAccess(result.premiumPlan, result.premiumUntil || null);
+            setPaymentState({ type: "success", text: `Payment successful. ${result.premiumPlan === "ultra-pro" ? "Ultra Pro" : "Ultra"} is active on your account.` });
+          } catch (error) {
+            setPaymentState({ type: "error", text: error instanceof Error ? error.message : "We could not verify the payment." });
+          } finally {
+            setLoading(null);
           }
         },
-        prefill: { name: userName || "" },
+        prefill: { name: userName || "", email: userEmail || "" },
         theme: { color: "#7c3aed" },
+        modal: {
+          ondismiss: () => setPaymentState((state) => state || { type: "error", text: "Payment was cancelled. Your membership has not changed." }),
+        },
       };
-      const rzp = new (window as any).Razorpay(options);
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", () => setPaymentState({ type: "error", text: "Payment failed or was declined. No amount was charged by LoktantraVani." }));
       rzp.open();
-    } catch { alert("Something went wrong"); }
-    setLoading(null);
+    } catch (error) {
+      setPaymentState({ type: "error", text: error instanceof Error ? error.message : "Something went wrong while opening payment." });
+    } finally {
+      setLoading(null);
+    }
   }
+
+  function handleSubscribe(planId: string, amount: number) {
+    if (amount === 0) return;
+    const selectedPlan = planId as "monthly" | "annual";
+    if (!isLoggedIn) {
+      setPendingPlan(selectedPlan);
+      setShowAuthModal(true);
+      return;
+    }
+    void startCheckout(selectedPlan);
+  }
+
+  useEffect(() => {
+    if (!pendingPlan || !isLoggedIn || authLoading) return;
+    const plan = pendingPlan;
+    setPendingPlan(null);
+    setShowAuthModal(false);
+    void startCheckout(plan);
+  }, [pendingPlan, isLoggedIn, authLoading]);
 
   return (
     <>
       <Navbar />
-      <script src="https://checkout.razorpay.com/v1/checkout.js" async />
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" onLoad={() => setCheckoutReady(true)} onError={() => setPaymentState({ type: "error", text: "Secure checkout could not load. Check your connection and try again." })} />
+      <AuthModal open={showAuthModal} onClose={(completed) => { setShowAuthModal(false); if (!completed) setPendingPlan(null); }} />
 
       <main className="min-h-screen bg-[#030108] text-white overflow-hidden">
         {/* ─── Animated Particle Background ─── */}
@@ -219,6 +280,18 @@ export default function UltraPage() {
                   "भारत का सबसे शक्तिशाली AI समाचार प्लेटफॉर्म। रियल-टाइम डेटा, बाज़ार भविष्यवाणी, AI पॉडकास्ट, विपक्ष फैक्ट-चेक। देशभक्तों के लिए बना।"
                 )}
               </p>
+
+              {paymentState && (
+                <div className={`mx-auto mb-8 max-w-xl border px-4 py-3 text-left text-sm ${paymentState.type === "success" ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-100" : "border-red-400/40 bg-red-400/10 text-red-100"}`} role="status">
+                  <div className="flex items-center gap-2 font-semibold"><Shield className="h-4 w-4" />{paymentState.text}</div>
+                </div>
+              )}
+
+              {isPremium && (
+                <div className="mx-auto mb-8 inline-flex items-center gap-2 border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-xs font-black uppercase tracking-[0.16em] text-amber-200">
+                  <Crown className="h-4 w-4" /> {premiumPlan === "ultra-pro" ? "Ultra Pro Member" : "Ultra Member"}
+                </div>
+              )}
 
               {/* Stats bar */}
               <div className="flex items-center justify-center gap-8 sm:gap-12 mb-12">
@@ -288,7 +361,7 @@ export default function UltraPage() {
 
                   <button
                     onClick={() => handleSubscribe(plan.id, plan.price)}
-                    disabled={plan.price === 0 || loading === plan.id}
+                    disabled={plan.price === 0 || loading === plan.id || authLoading}
                     className={`w-full py-3.5 rounded-xl text-sm font-black uppercase tracking-wider transition-all ${
                       plan.popular
                         ? `bg-gradient-to-r ${ULTRA.gradient} text-white shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 hover:scale-[1.02]`
@@ -301,6 +374,10 @@ export default function UltraPage() {
                       ? "..."
                       : plan.price === 0
                       ? t("Current Plan", "वर्तमान प्लान")
+                      : isPremium && ((plan.id === "monthly" && premiumPlan === "ultra") || (plan.id === "annual" && premiumPlan === "ultra-pro"))
+                      ? t("Current Membership", "वर्तमान सदस्यता")
+                      : !isLoggedIn
+                      ? t("Sign In To Continue", "जारी रखने के लिए साइन इन करें")
                       : `⚡ ${t("Go Ultra", "अल्ट्रा लें")}`}
                   </button>
                 </div>

@@ -61,7 +61,7 @@ export const EVENTS: LvEvent[] = [
       "Youth & education",
       "Other",
     ],
-    open: true,
+    open: false,
   },
 ];
 

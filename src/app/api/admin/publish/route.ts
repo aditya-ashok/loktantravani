@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     try {
       const post = await getDoc(`posts/${id}`);
       if (post) {
-        let email = (post.submittedByEmail as string) || "";
+        let email = (post.submittedByEmail as string) || (post.authorEmail as string) || "";
         const authorName = ((post.author as string) || "").split(" — ")[0].trim();
         if (!email && authorName) {
           const matches = await queryByField("users", "name", authorName, 5);
@@ -72,6 +72,7 @@ export async function POST(req: NextRequest) {
               name: (post.submittedByName as string) || authorName,
               title: post.title,
               slug: post.slug,
+              category: post.category,
             }),
           });
         }
@@ -89,6 +90,16 @@ export async function POST(req: NextRequest) {
         url: `${origin}`,
         postId: id,
       }),
+    }).catch(() => {});
+
+    // Queue social captions for review (fire-and-forget)
+    fetch(`${origin}/api/admin/social-captions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        referer: origin,
+      },
+      body: JSON.stringify({ id }),
     }).catch(() => {});
 
     return NextResponse.json({ success: true, message: `Post ${id} published` });

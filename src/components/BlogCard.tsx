@@ -6,6 +6,7 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils";
 import { useLanguage } from "@/lib/language-context";
+import { useRouter } from "next/navigation";
 import type { Post } from "@/lib/types";
 import { Share2 } from "lucide-react";
 import EpaperShareModal from "./EpaperShareModal";
@@ -35,6 +36,7 @@ export default function BlogCard({
   noImage = false,
 }: BlogCardProps) {
   const { lang } = useLanguage();
+  const router = useRouter();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   const title = lang === "hi" && post.titleHi ? post.titleHi : post.title;
@@ -42,6 +44,16 @@ export default function BlogCard({
   const categoryLabel = lang === "hi" ? (CATEGORY_HI[post.category] || post.category) : post.category;
   const authorName = lang === "hi" ? getAuthorHiName(post.author) : post.author;
   const isWestAsia = post.category === "West Asia";
+  const openAuthor = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    router.push(`/author/${encodeURIComponent(post.author)}`);
+  };
+  const authorByline = (className: string) => (
+    <button type="button" onClick={openAuthor} className={`${className} hover:text-primary hover:underline underline-offset-2`} aria-label={`See articles by ${post.author}`}>
+      By {authorName}
+    </button>
+  );
 
   const renderShareModal = () => (
     <EpaperShareModal 
@@ -87,7 +99,7 @@ export default function BlogCard({
               </div>
               <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <p suppressHydrationWarning className="text-[9px] sm:text-[10px] font-inter font-semibold uppercase tracking-wider text-[var(--nyt-gray)] dark:text-white/40">
-                  By {authorName} · {timeAgo(post.createdAt as Date)} · {post.readingTimeMin} min read
+                  {authorByline("font-inherit")} · {timeAgo(post.createdAt as Date)} · {post.readingTimeMin} min read
                 </p>
                 <button
                   onClick={(e) => { e.preventDefault(); setIsShareModalOpen(true); }}
@@ -160,7 +172,7 @@ export default function BlogCard({
             </h3>
             <div className="mt-2 flex items-center justify-between">
               <p className="text-[10px] font-inter text-[var(--nyt-gray)] dark:text-white/40 uppercase tracking-wide">
-                By {authorName} · {post.readingTimeMin} min
+                  {authorByline("font-inherit")} · {post.readingTimeMin} min
               </p>
               <button 
                 onClick={(e) => { e.preventDefault(); setIsShareModalOpen(true); }}
@@ -204,7 +216,7 @@ export default function BlogCard({
           </p>
           <div className="mt-3 flex items-center justify-between">
             <p suppressHydrationWarning className="text-[10px] font-inter font-semibold uppercase tracking-wider text-[var(--nyt-gray)] dark:text-white/40">
-              By {authorName} · {timeAgo(post.createdAt as Date)}
+              {authorByline("font-inherit")} · {timeAgo(post.createdAt as Date)}
             </p>
             <button
               onClick={(e) => { e.preventDefault(); setIsShareModalOpen(true); }}

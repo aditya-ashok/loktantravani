@@ -68,7 +68,7 @@ async function firestoreSet(path: string, fields: Record<string, unknown>) {
 export async function POST(req: NextRequest) {
   try {
     const { email, uid, name, avatar } = await req.json();
-    if (!email || !uid) {
+    if (!uid) {
       return NextResponse.json({ role: "guest" });
     }
 
@@ -96,10 +96,11 @@ export async function POST(req: NextRequest) {
     // role or name: a transient read failure above must not demote a
     // registered contributor back to guest ("Access Required" bug).
     const docExists = !!uidDoc?.fields;
-    const upsert: Record<string, unknown> = { email };
+    const upsert: Record<string, unknown> = {};
+    if (email) upsert.email = email;
     if (!docExists) {
       upsert.role = resolvedRole;
-      upsert.name = name || email.split("@")[0];
+      upsert.name = name || email?.split("@")[0] || "Contributor";
       upsert.avatar = avatar || "";
     } else {
       if (!uidDoc.fields?.name?.stringValue && name) upsert.name = name;
@@ -110,9 +111,19 @@ export async function POST(req: NextRequest) {
     await firestoreSet(`users/${uid}`, upsert);
 
     // Return interests if available
-    const interests = uidDoc?.fields?.interests?.arrayValue?.values?.map((v: any) => v.stringValue) || [];
+    const interestValues = uidDoc?.fields?.interests?.arrayValue?.values as Array<{ stringValue?: string }> | undefined;
+    const interests = interestValues?.map((value) => value.stringValue || "").filter(Boolean) || [];
+    const storedPremiumPlan = uidDoc?.fields?.premiumPlan?.stringValue;
+    const storedPremiumUntil = uidDoc?.fields?.premiumUntil?.stringValue;
+    const premiumActive = (storedPremiumPlan === "ultra" || storedPremiumPlan === "ultra-pro")
+      && (!storedPremiumUntil || new Date(storedPremiumUntil).getTime() > Date.now());
 
-    return NextResponse.json({ role: resolvedRole, interests }, {
+    return NextResponse.json({
+      role: resolvedRole,
+      interests,
+      premiumPlan: premiumActive ? storedPremiumPlan : "free",
+      premiumUntil: premiumActive ? storedPremiumUntil || null : null,
+    }, {
       headers: {
         "Cache-Control": "private, max-age=60, s-maxage=60",
       }

@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 
 interface AuthModalProps {
   open: boolean;
-  onClose: () => void;
+  onClose: (completed?: boolean) => void;
 }
 
 /**
@@ -59,7 +59,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
     verifierRef.current = null;
   };
 
-  const handleClose = () => { reset(); onClose(); };
+  const handleClose = (completed = false) => { reset(); onClose(completed); };
 
   const switchTab = (t: "email" | "phone") => {
     setTab(t); setError(""); setNotice(""); setOfferSignup(false);
@@ -76,7 +76,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
       try {
         await signUpWithEmail(email, password, name.trim());
         rememberMethod("email");
-        handleClose();
+        handleClose(true);
       } catch (err: unknown) {
         const msg = (err as Error).message || "Sign up failed.";
         if (/already exists/i.test(msg)) {
@@ -92,7 +92,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
     try {
       await signInWithEmail(email, password);
       rememberMethod("email");
-      handleClose();
+      handleClose(true);
     } catch (err: unknown) {
       const msg = (err as Error).message || "Sign in failed.";
       if (/No account found|Incorrect password/i.test(msg)) {
@@ -130,7 +130,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         code === "auth/too-many-requests" ? "Too many attempts — try again in a while."
         : code === "auth/invalid-phone-number" ? "That phone number doesn't look right."
         : code === "auth/operation-not-allowed" || code === "auth/billing-not-enabled"
-          ? "SMS sign-in is being enabled — meanwhile Google or email works instantly."
+          ? "SMS sign-in needs the Phone provider and a billing-enabled Firebase project. Enable both in Firebase Authentication."
         : code === "auth/invalid-app-credential" || code === "auth/captcha-check-failed"
           ? "Verification hiccup — reload the page and try once more, or use Google/email."
         : `Could not send OTP${code ? ` (${code.replace("auth/", "")})` : ""}.`
@@ -149,7 +149,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
     try {
       await confirmationRef.current.confirm(otp);
       rememberMethod("phone");
-      handleClose();
+      handleClose(true);
     } catch {
       setError("Incorrect code. Please check and try again.");
       setLoading(false);
@@ -166,7 +166,10 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
       await sendPasswordResetEmail(auth, email).catch(() => { /* don't reveal which emails exist */ });
       setNotice(`If an account exists for ${email}, a password-reset link is on its way. Check your inbox.`);
     } catch (err: unknown) {
-      setError((err as Error).message || "Could not send the reset email.");
+      const code = (err as { code?: string })?.code || "";
+      setError(code === "auth/operation-not-allowed"
+        ? "Email/password sign-in is not enabled yet."
+        : (err as Error).message || "Could not send the reset email.");
     } finally { setLoading(false); }
   };
 
@@ -186,8 +189,10 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || "";
       setError(code === "auth/operation-not-allowed"
-        ? "One-tap links aren't switched on yet — use password or Google meanwhile."
-        : (err as Error).message || "Could not send the link.");
+        ? "Email-link sign-in is not enabled yet. Enable it under Firebase Authentication > Sign-in method > Email/Password."
+        : code === "auth/unauthorized-continue-uri"
+          ? "This sign-in domain is not authorised in Firebase yet. Add loktantravani.in under Authentication > Settings > Authorised domains."
+          : (err as Error).message || "Could not send the link.");
     } finally { setLoading(false); }
   };
 
@@ -196,7 +201,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
     try {
       await signInWithGoogle();
       rememberMethod("google");
-      handleClose();
+      handleClose(true);
     } catch (err: unknown) {
       setError((err as Error).message || "Google sign-in failed.");
       setLoading(false);
@@ -213,7 +218,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
-          onClick={handleClose}
+          onClick={() => handleClose()}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -227,7 +232,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
               <h2 className="text-lg font-newsreader font-bold text-[var(--nyt-black)] dark:text-white">
                 Continue to LoktantraVani
               </h2>
-              <button onClick={handleClose} className="text-[var(--nyt-gray)] hover:text-[var(--nyt-black)] dark:hover:text-white transition-colors">
+              <button onClick={() => handleClose()} className="text-[var(--nyt-gray)] hover:text-[var(--nyt-black)] dark:hover:text-white transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -358,7 +363,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
               </button>
 
               {/* Guests are first-class — reading never needs an account */}
-              <button type="button" onClick={handleClose} className="w-full text-center text-[10px] font-inter font-bold uppercase tracking-widest text-[var(--nyt-gray)] hover:text-[var(--nyt-black)] dark:hover:text-white transition-colors pb-1">
+              <button type="button" onClick={() => handleClose()} className="w-full text-center text-[10px] font-inter font-bold uppercase tracking-widest text-[var(--nyt-gray)] hover:text-[var(--nyt-black)] dark:hover:text-white transition-colors pb-1">
                 Continue as guest →
               </button>
             </form>

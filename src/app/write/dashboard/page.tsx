@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { PenSquare, Clock, CheckCircle, XCircle, Eye, ArrowLeft } from "lucide-react";
+import { PenSquare, Clock, CheckCircle, XCircle, Eye } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import AuthorWorkspace from "@/components/AuthorWorkspace";
 import { useAuth } from "@/lib/auth-context";
 import type { Post } from "@/lib/types";
 
@@ -64,13 +65,9 @@ export default function WriteDashboardPage() {
   }
 
   return (
-    <>
-      <Navbar />
-      <main className="min-h-screen pt-[180px] md:pt-[220px] pb-24 bg-white dark:bg-[#0a0a0a]">
-        <div className="max-w-4xl mx-auto px-4 md:px-8">
-          <Link href="/write" className="inline-flex items-center gap-2 text-[10px] font-inter font-black uppercase tracking-widest opacity-40 hover:opacity-100 hover:text-primary mb-6 dark:text-white/40">
-            <ArrowLeft className="w-4 h-4" /> Write With Us
-          </Link>
+    <AuthorWorkspace view="dashboard">
+      <div className="min-h-screen px-4 py-8 md:px-12 md:py-12">
+        <div className="max-w-5xl" id="status">
 
           <div className="flex items-center justify-between mb-8">
             <div>
@@ -167,8 +164,7 @@ export default function WriteDashboardPage() {
             </div>
           )}
         </div>
-      </main>
-      <Footer />
-    </>
+      </div>
+    </AuthorWorkspace>
   );
 }

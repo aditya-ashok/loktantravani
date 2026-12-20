@@ -8,6 +8,43 @@ const DANGEROUS_TAGS = [
   "button", "link", "style", "meta", "base", "applet",
 ];
 
+const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi;
+
+function linkifyPlainUrls(html: string): string {
+  let insideAnchor = false;
+
+  return html.split(/(<[^>]+>)/g).map((part) => {
+    if (part.startsWith("<")) {
+      if (/^<a\b/i.test(part)) insideAnchor = true;
+      if (/^<\/a\b/i.test(part)) insideAnchor = false;
+      return part;
+    }
+
+    if (insideAnchor) return part;
+
+    return part.replace(URL_PATTERN, (rawUrl) => {
+      // Sentence punctuation should remain outside the citation link.
+      const punctuation = rawUrl.match(/[.,;:!?)]*$/)?.[0] || "";
+      const url = rawUrl.slice(0, rawUrl.length - punctuation.length);
+      return `<a href="${url}">${url}</a>${punctuation}`;
+    });
+  }).join("");
+}
+
+function normalizeLinks(html: string): string {
+  return html.replace(/<a\b([^>]*)>/gi, (_match, attributes: string) => {
+    const quotedHref = attributes.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    const unquotedHref = attributes.match(/\bhref\s*=\s*([^\s>]+)/i);
+    const href = quotedHref?.[1] || quotedHref?.[2] || unquotedHref?.[1] || "";
+    const isSafeHref = /^(https?:\/\/|\/(?!\/)|#|mailto:)/i.test(href);
+
+    if (!isSafeHref) return "<a>";
+
+    const isExternal = /^https?:\/\//i.test(href) && !/^https?:\/\/(www\.)?loktantravani\.in\b/i.test(href);
+    return `<a href="${href}"${isExternal ? ' target="_blank" rel="noopener noreferrer"' : ""}>`;
+  });
+}
+
 function sanitizeHtml(html: string): string {
   // Remove dangerous tags and their contents (for script/style/applet which have meaningful content to strip)
   for (const tag of ["script", "style", "applet"]) {
@@ -27,12 +64,14 @@ function sanitizeHtml(html: string): string {
   // Remove javascript: URLs from href and src attributes
   html = html.replace(/(href|src)\s*=\s*["']\s*javascript\s*:[^"']*["']/gi, "");
   html = html.replace(/(href|src)\s*=\s*javascript\s*:[^\s>]*/gi, "");
+  html = html.replace(/href\s*=\s*["']\s*(?:data|vbscript)\s*:[^"']*["']/gi, "");
+  html = html.replace(/href\s*=\s*(?:data|vbscript)\s*:[^\s>]*/gi, "");
 
   // Remove data: URLs from src attributes (except data:image/)
   html = html.replace(/src\s*=\s*["']data:(?!image\/)[^"']*["']/gi, "");
   html = html.replace(/src\s*=\s*data:(?!image\/)[^\s>]*/gi, "");
 
-  return html;
+  return normalizeLinks(linkifyPlainUrls(html));
 }
 
 interface PostContentProps {

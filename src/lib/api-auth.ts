@@ -4,7 +4,7 @@
  */
 import { NextRequest } from "next/server";
 
-const ADMIN_KEY = process.env.ADMIN_API_KEY || "";
+const ADMIN_KEY = (process.env.ADMIN_API_KEY || "").trim();
 
 /**
  * Verify the request has valid authentication.
@@ -14,7 +14,7 @@ const ADMIN_KEY = process.env.ADMIN_API_KEY || "";
  *
  * Returns { authorized: true, role: "admin"|"user", email?: string } or { authorized: false, error: string }
  */
-export async function verifyAuth(req: NextRequest): Promise<{ authorized: boolean; role?: string; email?: string; error?: string }> {
+export async function verifyAuth(req: NextRequest): Promise<{ authorized: boolean; role?: string; email?: string; uid?: string; name?: string; error?: string }> {
   // Method 1: Admin API key (for cron jobs, internal calls)
   const adminKey = req.headers.get("x-admin-key");
   if (ADMIN_KEY && adminKey === ADMIN_KEY) {
@@ -36,7 +36,7 @@ export async function verifyAuth(req: NextRequest): Promise<{ authorized: boolea
         const data = await res.json();
         const user = data.users?.[0];
         if (user) {
-          return { authorized: true, role: "user", email: user.email };
+          return { authorized: true, role: "user", email: user.email, uid: user.localId, name: user.displayName };
         }
       }
     } catch {

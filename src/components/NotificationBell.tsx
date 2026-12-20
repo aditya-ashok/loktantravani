@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef, type CSSProperties } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Bell, X, BellRing } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
@@ -18,11 +18,42 @@ interface Notification {
   image?: string;
 }
 
+const RECENT_NOTIFICATION_WINDOW_MS = 72 * 60 * 60 * 1000;
+const READ_NOTIFICATIONS_KEY = "loktantravani-read-notifications";
+
+function getReadNotificationIds(): Set<string> {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(READ_NOTIFICATIONS_KEY) || "[]");
+    return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function persistReadNotification(id: string) {
+  const readIds = getReadNotificationIds();
+  readIds.add(id);
+  window.localStorage.setItem(READ_NOTIFICATIONS_KEY, JSON.stringify([...readIds].slice(-200)));
+}
+
 export default function NotificationBell() {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showToast, setShowToast] = useState<Notification | null>(null);
+  const [panelPosition, setPanelPosition] = useState<CSSProperties>();
+  const bellRef = useRef<HTMLButtonElement>(null);
+
+  const updatePanelPosition = useCallback(() => {
+    const bell = bellRef.current;
+    if (!bell) return;
+
+    const rect = bell.getBoundingClientRect();
+    const width = Math.min(360, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
+    const top = Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 120));
+    setPanelPosition({ left, top, width });
+  }, []);
 
   // Handle foreground FCM messages
   const handleForeground = useCallback(
@@ -46,39 +77,60 @@ export default function NotificationBell() {
 
   const { permission, supported, requestPermission } = useNotifications(handleForeground);
 
-  // Load recent notifications from Firestore on mount
-  useEffect(() => {
+  const loadNotifications = useCallback(async () => {
     if (!isFirebaseConfigured) return;
-    (async () => {
-      try {
-        const { getDb } = await import("@/lib/firebase");
-        const { collection, query, orderBy, limit, getDocs } = await import("firebase/firestore");
-        const db = getDb();
-        const q = query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(10));
-        const snap = await getDocs(q);
-        const notifs: Notification[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: data.title || "",
-            body: data.message || "",
-            type: data.type === "breaking" ? "breaking" : "article",
-            time: data.createdAt?.toDate ? formatTimeAgo(data.createdAt.toDate()) : "",
-            read: false,
-            url: data.link,
-            image: data.image,
-          };
-        });
-        setNotifications(notifs);
-      } catch {
-        // Firestore not available — OK
-      }
-    })();
+    try {
+      const { getDb } = await import("@/lib/firebase");
+      const { collection, query, orderBy, limit, getDocs } = await import("firebase/firestore");
+      const db = getDb();
+      const q = query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(25));
+      const snap = await getDocs(q);
+      const readIds = getReadNotificationIds();
+      const cutoff = Date.now() - RECENT_NOTIFICATION_WINDOW_MS;
+      const notifs = snap.docs.flatMap((doc) => {
+        const data = doc.data();
+        const createdAt = data.createdAt?.toDate?.() as Date | undefined;
+        if (!createdAt || createdAt.getTime() < cutoff) return [];
+
+        return [{
+          id: doc.id,
+          title: data.title || "",
+          body: data.message || "",
+          type: data.type === "breaking" ? "breaking" : "article",
+          time: formatTimeAgo(createdAt),
+          read: readIds.has(doc.id),
+          url: data.link,
+          image: data.image,
+        } satisfies Notification];
+      });
+      setNotifications(notifs);
+    } catch {
+      // Firestore not available — the bell remains available for foreground alerts.
+    }
   }, []);
 
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    if (!open) return;
+    updatePanelPosition();
+    void loadNotifications();
+
+    window.addEventListener("resize", updatePanelPosition);
+    window.addEventListener("scroll", updatePanelPosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePanelPosition);
+      window.removeEventListener("scroll", updatePanelPosition, true);
+    };
+  }, [loadNotifications, open, updatePanelPosition]);
+
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadLabel = unreadCount > 99 ? "99+" : String(unreadCount);
 
   const markRead = (id: string) => {
+    persistReadNotification(id);
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
 
@@ -91,17 +143,26 @@ export default function NotificationBell() {
     <>
       <div className="relative">
         <button
+          ref={bellRef}
           onClick={() => {
-            setOpen(!open);
+            if (open) {
+              setOpen(false);
+            } else {
+              updatePanelPosition();
+              setOpen(true);
+            }
             // Auto-request permission on first bell click
             if (permission === "default" && supported) requestPermission();
           }}
+          type="button"
+          aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
+          aria-expanded={open}
           className="relative p-2 hover:bg-primary/10 transition-colors"
         >
           <Bell className="w-5 h-5 text-black dark:text-white hover:text-primary transition-colors" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-primary text-white text-[9px] font-inter font-black flex items-center justify-center rounded-full animate-bounce">
-              {unreadCount}
+            <span className="absolute top-0 right-0 min-w-5 h-5 px-1 bg-primary text-white text-[9px] font-inter font-black leading-none flex items-center justify-center rounded-full animate-bounce">
+              {unreadLabel}
             </span>
           )}
         </button>
@@ -112,7 +173,8 @@ export default function NotificationBell() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
-              className="absolute top-full right-0 mt-2 w-80 bg-white dark:bg-[#1a1a1a] border-2 border-black dark:border-white/20 shadow-2xl z-50"
+              style={panelPosition}
+              className="fixed z-[70] bg-white dark:bg-[#1a1a1a] border-2 border-black dark:border-white/20 shadow-2xl"
             >
               <div className="flex items-center justify-between px-4 py-3 border-b border-black/10 dark:border-white/10">
                 <h4 className="text-xs font-inter font-black uppercase tracking-widest dark:text-white">

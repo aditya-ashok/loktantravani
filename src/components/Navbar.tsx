@@ -3,7 +3,7 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Menu, X, Sun, Moon, Bookmark, PenSquare, LayoutDashboard, LogIn, LogOut } from "lucide-react";
+import { Search, Menu, X, Sun, Moon, Bookmark, PenSquare, LayoutDashboard, LogIn, LogOut, Crown } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/language-context";
@@ -60,7 +60,7 @@ function formatNavDate(lang: string): { main: string; sub?: string } {
 
 export default function Navbar() {
   const { lang, toggleLang, t, isHindiDomain } = useLanguage();
-  const { userRole, isLoggedIn, userName, userEmail, userPhotoUrl, signOut } = useAuth();
+  const { userRole, isLoggedIn, userName, userEmail, userPhotoUrl, signOut, premiumPlan, isPremium } = useAuth();
   const { theme, setTheme } = useTheme();
   const [showMenu, setShowMenu] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
@@ -130,7 +130,7 @@ export default function Navbar() {
             ✍️ {["contributor", "author", "admin"].includes(userRole) ? t("My Articles", "मेरे लेख") : t("Write With Us", "हमारे साथ लिखें")}
           </Link>
           <Link href="/premium" className="hidden md:block bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 text-white text-[9px] font-inter font-black uppercase tracking-widest px-4 py-1.5 rounded-sm hover:shadow-lg hover:shadow-purple-500/30 transition-all">
-            ⚡ {t("GO ULTRA", "अल्ट्रा")}
+            ⚡ {isPremium ? (premiumPlan === "ultra-pro" ? "ULTRA PRO" : "ULTRA") : t("GO ULTRA", "अल्ट्रा")}
           </Link>
         </div>
       </div>
@@ -189,6 +189,7 @@ export default function Navbar() {
                   </div>
                 )}
                 <span className="text-[10px] font-inter text-[var(--nyt-gray)] dark:text-white/50">{userName.split(" ")[0]}</span>
+                {isPremium && <Crown className="h-3.5 w-3.5 text-amber-500" aria-label="Premium member" />}
                 <span className="text-[8px] text-[var(--nyt-gray)]">▾</span>
               </button>
               <AnimatePresence>
@@ -205,6 +206,11 @@ export default function Navbar() {
                       {(userRole === "admin" || userRole === "author") && (
                         <span className="inline-block mt-1.5 text-[8px] font-inter font-black uppercase tracking-widest text-primary bg-primary/10 px-1.5 py-0.5">
                           {userRole}
+                        </span>
+                      )}
+                      {isPremium && (
+                        <span className="inline-block mt-1.5 ml-1 text-[8px] font-inter font-black uppercase tracking-widest text-amber-800 bg-amber-100 px-1.5 py-0.5 dark:bg-amber-400/15 dark:text-amber-300">
+                          {premiumPlan === "ultra-pro" ? "Ultra Pro" : "Ultra"}
                         </span>
                       )}
                     </div>

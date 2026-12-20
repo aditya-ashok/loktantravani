@@ -1,234 +1,224 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Newspaper, ChevronLeft, ChevronRight, Download, Cpu, Zap, Globe, Sparkles } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Home,
+  Newspaper,
+  Printer,
+} from "lucide-react";
+
+function toDateKey(date: Date) {
+  return date.toISOString().split("T")[0];
+}
 
 export default function EpaperPage() {
-  const today = new Date();
-  const [selectedDate, setSelectedDate] = useState(today.toISOString().split("T")[0]);
+  const today = useMemo(() => new Date(), []);
+  const [selectedDate, setSelectedDate] = useState(toDateKey(today));
   const [lang, setLang] = useState<"en" | "hi">("en");
 
-  const formatDate = (d: string) =>
-    new Date(d + "T00:00:00").toLocaleDateString("en-IN", {
-      weekday: "long", year: "numeric", month: "long", day: "numeric",
+  const date = new Date(`${selectedDate}T00:00:00`);
+  const isToday = selectedDate === toDateKey(today);
+  const editionUrl = `/api/admin/epaper-pdf?date=${selectedDate}&lang=${lang}`;
+
+  const formatDate = (value: Date) =>
+    value.toLocaleDateString("en-IN", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
     });
 
-  const shortDate = (d: string) =>
-    new Date(d + "T00:00:00").toLocaleDateString("en-IN", {
-      weekday: "short", month: "short", day: "numeric",
-    });
-
-  const prevDay = () => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() - 1);
-    setSelectedDate(d.toISOString().split("T")[0]);
+  const shiftDate = (days: number) => {
+    const next = new Date(`${selectedDate}T00:00:00`);
+    next.setDate(next.getDate() + days);
+    if (next <= today) setSelectedDate(toDateKey(next));
   };
 
-  const nextDay = () => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + 1);
-    if (d <= today) setSelectedDate(d.toISOString().split("T")[0]);
-  };
-
-  const recentDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    return d.toISOString().split("T")[0];
+  const archiveDays = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(today);
+    day.setDate(day.getDate() - index);
+    return day;
   });
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* ── AI Futuristic Header ────────────────────── */}
-      <header className="relative overflow-hidden bg-white border-b border-black/5">
-        {/* Subtle circuit grid bg */}
-        <div className="absolute inset-0 opacity-[0.02]" style={{
-          backgroundImage: `repeating-linear-gradient(0deg, transparent, transparent 49px, #000 49px, #000 50px),
-                           repeating-linear-gradient(90deg, transparent, transparent 49px, #000 49px, #000 50px)`,
-          backgroundSize: "50px 50px",
-        }} />
-        {/* Gradient accent line */}
-        <div className="h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent" />
+    <main className="min-h-screen bg-[#e5e7ea] text-[#171717]">
+      <header className="border-t-4 border-[#171717] bg-[#faf9f5]">
+        <div className="mx-auto max-w-[1560px] px-4 sm:px-6 lg:px-8">
+          <div className="flex h-11 items-center justify-between border-b border-[#b7b3aa] text-[10px] font-semibold uppercase tracking-[0.16em]">
+            <Link href="/" className="inline-flex items-center gap-2 text-[#55514a] transition-colors hover:text-[#c41e1e]">
+              <Home className="h-3.5 w-3.5" /> Home
+            </Link>
+            <span className="hidden sm:block text-[#6b675f]">New Delhi Edition</span>
+            <span className="text-[#c41e1e]">E-Paper Archive</span>
+          </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link href="/" className="text-[10px] font-inter font-black uppercase tracking-[3px] text-black/40 hover:text-primary transition-colors">
-                ← Home
-              </Link>
-              <div className="h-4 w-px bg-black/10" />
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center">
-                  <Cpu className="w-4 h-4 text-primary" />
-                </div>
-                <div>
-                  <span className="text-xs font-inter font-black uppercase tracking-[4px] text-black/60">AI-Powered</span>
-                  <span className="text-xl font-newsreader font-black ml-2">E-Paper</span>
-                </div>
-              </div>
+          <div className="grid min-h-[116px] grid-cols-[1fr_auto_1fr] items-center gap-3 border-b-2 border-[#171717] py-4">
+            <div className="hidden text-[10px] font-semibold uppercase tracking-[0.15em] text-[#625e55] sm:block">
+              {formatDate(date)}
             </div>
-
-            <div className="text-right">
-              <Link href="/" className="text-3xl font-newsreader font-black tracking-tight">
-                Loktantra<span className="text-primary">Vani</span>
+            <div className="text-center">
+              <Link href="/" className="font-newsreader text-[clamp(2rem,5vw,4.3rem)] font-black leading-none tracking-normal">
+                Loktantra<span className="text-[#c41e1e]">Vani</span>
               </Link>
-              <div className="flex items-center justify-end gap-2 mt-0.5">
-                <Sparkles className="w-3 h-3 text-primary" />
-                <span className="text-[8px] font-inter font-black uppercase tracking-[3px] text-black/30">
-                  India&apos;s First AI Newspaper
-                </span>
-              </div>
+              <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.26em] text-[#625e55]">
+                The Voice of Neo Bharat
+              </p>
+            </div>
+            <div className="text-right text-[10px] font-semibold uppercase tracking-[0.15em] text-[#625e55]">
+              <span className="hidden sm:inline">Vol. 01 &nbsp;|&nbsp; Digital Broadsheet</span>
+              <span className="sm:hidden">Edition</span>
             </div>
           </div>
         </div>
       </header>
 
-      {/* ── Date Navigation — Futuristic ────────────── */}
-      <div className="bg-white border-b border-black/5">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <button onClick={prevDay} className="group flex items-center gap-2 px-4 py-2 border border-black/10 hover:border-primary hover:text-primary transition-all">
-              <ChevronLeft className="w-3 h-3 group-hover:-translate-x-0.5 transition-transform" />
-              <span className="text-[9px] font-inter font-black uppercase tracking-[2px]">Prev</span>
+      <section className="border-b border-[#b7b3aa] bg-[#f4f2ed]">
+        <div className="mx-auto flex max-w-[1560px] flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => shiftDate(-1)}
+              className="grid h-9 w-9 place-items-center border border-[#a9a49a] bg-[#faf9f5] transition-colors hover:border-[#171717] hover:bg-white"
+              aria-label="Previous edition"
+              title="Previous edition"
+            >
+              <ChevronLeft className="h-4 w-4" />
             </button>
-
-            <div className="text-center">
-              <div className="flex items-center justify-center gap-3 mb-1">
-                <div className="h-px w-8 bg-gradient-to-r from-transparent to-black/10" />
-                <Globe className="w-3.5 h-3.5 text-primary/60" />
-                <p className="text-lg font-newsreader font-black">{formatDate(selectedDate)}</p>
-                <Zap className="w-3.5 h-3.5 text-primary/60" />
-                <div className="h-px w-8 bg-gradient-to-l from-transparent to-black/10" />
-              </div>
-              <p className="text-[8px] font-inter uppercase tracking-[4px] text-black/25">
-                Autonomous Edition · Generated at 07:00 IST
+            <div className="min-w-0 border-x border-[#b7b3aa] px-3 sm:px-4">
+              <p className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.18em] text-[#c41e1e]">
+                <CalendarDays className="h-3.5 w-3.5" /> Daily Edition
               </p>
+              <p className="truncate font-newsreader text-base font-bold sm:text-lg">{formatDate(date)}</p>
             </div>
-
             <button
-              onClick={nextDay}
-              disabled={selectedDate === today.toISOString().split("T")[0]}
-              className="group flex items-center gap-2 px-4 py-2 border border-black/10 hover:border-primary hover:text-primary transition-all disabled:opacity-20 disabled:hover:border-black/10"
+              type="button"
+              onClick={() => shiftDate(1)}
+              disabled={isToday}
+              className="grid h-9 w-9 place-items-center border border-[#a9a49a] bg-[#faf9f5] transition-colors hover:border-[#171717] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35"
+              aria-label="Next edition"
+              title="Next edition"
             >
-              <span className="text-[9px] font-inter font-black uppercase tracking-[2px]">Next</span>
-              <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-        </div>
-      </div>
 
-      {/* ── Quick Date Picker — Pill Style ─────────── */}
-      <div className="bg-white border-b border-black/5">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex gap-1.5 overflow-x-auto no-scrollbar">
-          {recentDays.map((d, idx) => (
-            <button
-              key={d}
-              onClick={() => setSelectedDate(d)}
-              className={`px-4 py-1.5 text-[9px] font-inter font-black uppercase tracking-[2px] whitespace-nowrap transition-all rounded-full ${
-                selectedDate === d
-                  ? "bg-black text-white shadow-md"
-                  : idx === 0
-                    ? "bg-primary/5 text-primary border border-primary/20 hover:bg-primary/10"
-                    : "bg-black/[0.02] text-black/40 hover:bg-black/5 hover:text-black"
-              }`}
-            >
-              {idx === 0 ? "Today" : shortDate(d)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── E-Paper Viewer ─────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Stats bar */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-[9px] font-inter font-black uppercase tracking-[2px] text-black/30">Live Edition</span>
-            </div>
-            <span className="text-[9px] font-inter text-black/20">|</span>
-            <span className="text-[9px] font-inter text-black/30">12 Pages · 10 Sections · AI Curated</span>
-          </div>
-          <div className="flex gap-2 items-center">
-            {/* Language toggle — separate English & Hindi editions */}
-            <div className="flex border border-black/15 rounded overflow-hidden">
-              {(["en", "hi"] as const).map(l => (
+          <div className="flex items-center justify-between gap-3 lg:justify-end">
+            <div className="flex border border-[#a9a49a] bg-[#faf9f5]" role="group" aria-label="Edition language">
+              {(["en", "hi"] as const).map((language) => (
                 <button
-                  key={l}
-                  onClick={() => setLang(l)}
-                  className={`px-3 py-2 text-[9px] font-inter font-black uppercase tracking-[2px] transition-colors ${lang === l ? "bg-black text-white" : "bg-white text-black/50 hover:text-black"}`}
+                  key={language}
+                  type="button"
+                  onClick={() => setLang(language)}
+                  className={`h-9 px-3 text-[10px] font-bold uppercase tracking-[0.14em] transition-colors ${
+                    lang === language ? "bg-[#171717] text-white" : "text-[#625e55] hover:bg-[#e9e6df]"
+                  }`}
                 >
-                  {l === "en" ? "English" : "हिंदी"}
+                  {language === "en" ? "English" : "हिंदी"}
                 </button>
               ))}
             </div>
-            <a
-              href={`/api/admin/epaper-pdf?date=${selectedDate}&lang=${lang}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 bg-black text-white text-[9px] font-inter font-black uppercase tracking-[2px] hover:bg-primary transition-colors flex items-center gap-2 rounded"
-            >
-              <Newspaper className="w-3.5 h-3.5" /> View Full
-            </a>
-            <a
-              href={`/api/admin/epaper-pdf?date=${selectedDate}&lang=${lang}&print=1`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 border border-black/15 text-[9px] font-inter font-black uppercase tracking-[2px] hover:bg-black hover:text-white transition-colors flex items-center gap-2 rounded"
-            >
-              <Download className="w-3.5 h-3.5" /> Download PDF
-            </a>
-          </div>
-        </div>
-
-        {/* Viewer Frame — Clean white with subtle shadow */}
-        <div className="bg-white rounded-lg border border-black/5 shadow-[0_4px_30px_rgba(0,0,0,0.06)] overflow-hidden">
-          {/* Thin top accent */}
-          <div className="h-[1px] bg-gradient-to-r from-primary/0 via-primary/40 to-primary/0" />
-
-          {/* Toolbar */}
-          <div className="flex items-center justify-between px-5 py-3 bg-black/[0.015]">
-            <div className="flex items-center gap-3">
-              <Cpu className="w-3.5 h-3.5 text-primary/50" />
-              <span className="text-[9px] font-inter font-black uppercase tracking-[3px] text-black/30">
-                LoktantraVani · AI Edition · {shortDate(selectedDate)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[8px] font-inter uppercase tracking-[2px] text-black/20">Powered by</span>
-              <span className="text-[8px] font-inter font-black uppercase tracking-[2px] text-primary/50">Gemini + Claude</span>
+            <div className="flex items-center gap-1">
+              <a
+                href={editionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="grid h-9 w-9 place-items-center border border-[#a9a49a] bg-[#faf9f5] transition-colors hover:border-[#171717] hover:bg-white"
+                title="Open full edition"
+                aria-label="Open full edition"
+              >
+                <ExternalLink className="h-4 w-4" />
+              </a>
+              <a
+                href={`${editionUrl}&print=1`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="grid h-9 w-9 place-items-center border border-[#a9a49a] bg-[#faf9f5] transition-colors hover:border-[#171717] hover:bg-white"
+                title="Print edition"
+                aria-label="Print edition"
+              >
+                <Printer className="h-4 w-4" />
+              </a>
+              <a
+                href={`${editionUrl}&download=true`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="grid h-9 w-9 place-items-center bg-[#171717] text-white transition-colors hover:bg-[#c41e1e]"
+                title="Download edition"
+                aria-label="Download edition"
+              >
+                <Download className="h-4 w-4" />
+              </a>
             </div>
           </div>
-
-          {/* Iframe */}
-          <iframe
-            src={`/api/admin/epaper-pdf?date=${selectedDate}&lang=${lang}`}
-            className="w-full border-0"
-            style={{ height: "calc(100vh - 320px)", minHeight: "650px" }}
-            title="E-Paper"
-          />
         </div>
-      </div>
+      </section>
 
-      {/* ── Footer — Minimal ───────────────────────── */}
-      <div className="pb-12 pt-4">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="h-px bg-gradient-to-r from-transparent via-black/5 to-transparent mb-6" />
-          <div className="flex items-center justify-center gap-3">
-            <Sparkles className="w-3 h-3 text-primary/30" />
-            <p className="text-[8px] font-inter uppercase tracking-[4px] text-black/20">
-              LoktantraVani E-Paper · Autonomously generated · AI-curated edition · Updated daily at 07:00 IST
+      <section className="border-b border-[#c8c4bc] bg-[#faf9f5]">
+        <div className="mx-auto flex max-w-[1560px] gap-0 overflow-x-auto px-4 sm:px-6 lg:px-8">
+          {archiveDays.map((day) => {
+            const key = toDateKey(day);
+            const active = key === selectedDate;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedDate(key)}
+                className={`shrink-0 border-r border-[#d7d3ca] px-4 py-2.5 text-left transition-colors ${
+                  active ? "bg-[#171717] text-white" : "text-[#625e55] hover:bg-[#eeece6]"
+                }`}
+              >
+                <span className="block text-[8px] font-bold uppercase tracking-[0.16em]">
+                  {key === toDateKey(today) ? "Today" : day.toLocaleDateString("en-IN", { weekday: "short" })}
+                </span>
+                <span className="block font-newsreader text-sm font-bold">
+                  {day.toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-[1660px] px-0 py-5 sm:px-4 sm:py-7 lg:px-8">
+        <div className="mb-3 flex items-center justify-between px-4 sm:px-0">
+          <p className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.17em] text-[#625e55]">
+            <Newspaper className="h-3.5 w-3.5 text-[#c41e1e]" /> Reader View
+          </p>
+          <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#777168]">LoktantraVani · {lang === "en" ? "English" : "Hindi"} Edition</p>
+        </div>
+
+        <div className="bg-[#bab6ae] p-0 sm:border sm:border-[#a9a49a] sm:p-4 lg:p-6">
+          <div className="bg-[#faf9f5] px-6 py-10 text-center sm:hidden">
+            <Newspaper className="mx-auto h-8 w-8 text-[#c41e1e]" />
+            <h2 className="mt-3 font-newsreader text-2xl font-black">Read Today&apos;s Paper</h2>
+            <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-[#625e55]">
+              Open the full broadsheet for a readable, full-screen edition.
             </p>
-            <Sparkles className="w-3 h-3 text-primary/30" />
+            <a
+              href={editionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 inline-flex items-center gap-2 bg-[#171717] px-5 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition-colors hover:bg-[#c41e1e]"
+            >
+              <Newspaper className="h-4 w-4" /> Open Edition
+            </a>
+          </div>
+          <div className="hidden overflow-hidden bg-white shadow-[0_8px_34px_rgba(0,0,0,0.24)] sm:block">
+            <iframe
+              key={`${selectedDate}-${lang}`}
+              src={editionUrl}
+              className="block h-[calc(100vh-250px)] min-h-[680px] w-full border-0 bg-white"
+              title={`LoktantraVani e-paper for ${formatDate(date)}`}
+            />
           </div>
         </div>
-      </div>
-
-      <style jsx>{`
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
-    </div>
+      </section>
+    </main>
   );
 }

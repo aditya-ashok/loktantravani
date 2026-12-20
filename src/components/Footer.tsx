@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { Send, MessageCircle, Twitter, Linkedin, Facebook, Globe } from "lucide-react";
+import { MessageCircle, Twitter, Linkedin, Facebook, Globe } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import WeatherWidget from "@/components/WeatherWidget";
 import StockTicker from "@/components/StockTicker";
+import NewsletterSignup from "@/components/NewsletterSignup";
 
 const footerLinks = [
   { en: "Bharat Pulse", hi: "भारत पल्स", href: "/category/India" },
@@ -34,17 +35,6 @@ const socialLinks = [
 
 export default function Footer() {
   const { lang, t } = useLanguage();
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (email) {
-      setSubscribed(true);
-      setEmail("");
-    }
-  };
-
   return (
     <footer className="mt-16 border-t-4 border-black dark:border-white/20 bg-white dark:bg-[#0a0a0a]">
       {/* Market & Weather — moved from header for cleaner top */}
@@ -63,29 +53,7 @@ export default function Footer() {
                 {t("Daily digest. Zero spam.", "दैनिक संग्रह। शून्य स्पैम।")}
               </p>
             </div>
-            {subscribed ? (
-              <div className="text-primary font-inter font-bold text-xs uppercase tracking-widest">
-                {t("Subscribed ✓", "सदस्यता ✓")}
-              </div>
-            ) : (
-              <form onSubmit={handleSubscribe} className="flex w-full md:w-auto">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t("your@email.com", "आपका@ईमेल.com")}
-                  className="px-4 py-2.5 border-2 border-black dark:border-white/30 border-r-0 font-inter text-xs flex-1 md:w-56 bg-transparent dark:text-white placeholder:opacity-40"
-                  required
-                />
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-black dark:bg-white text-white dark:text-black font-inter font-black text-[10px] uppercase tracking-widest hover:bg-primary transition-colors flex items-center gap-1.5"
-                >
-                  <Send className="w-3 h-3" />
-                  {t("Subscribe", "सदस्यता")}
-                </button>
-              </form>
-            )}
+            <NewsletterSignup compact />
           </div>
         </div>
 
@@ -136,9 +104,9 @@ export default function Footer() {
           <div className="flex flex-col md:flex-row justify-between items-center w-full gap-4 text-[9px] font-inter font-bold opacity-25 tracking-[0.15em] uppercase dark:text-white/25">
             <p>&copy; 2026 LoktantraVani</p>
             <div className="flex gap-6">
-              <a href="/about" className="hover:opacity-60">Ethics</a>
-              <a href="/privacy" className="hover:opacity-60">Privacy</a>
-              <a href="/terms" className="hover:opacity-60">Terms</a>
+              <Link href="/about" className="hover:opacity-60">Ethics</Link>
+              <Link href="/privacy" className="hover:opacity-60">Privacy</Link>
+              <Link href="/terms" className="hover:opacity-60">Terms</Link>
             </div>
           </div>
         </div>

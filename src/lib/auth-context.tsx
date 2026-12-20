@@ -4,6 +4,14 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import type { User as FirebaseUser } from "firebase/auth";
 import type { UserRole } from "./types";
 
+export type PremiumPlan = "free" | "ultra" | "ultra-pro";
+
+interface AccountAccess {
+  role: UserRole;
+  premiumPlan: PremiumPlan;
+  premiumUntil: string | null;
+}
+
 interface AuthContextValue {
   firebaseUser: FirebaseUser | null;
   authLoading: boolean;
@@ -17,6 +25,10 @@ interface AuthContextValue {
   userPhotoUrl: string | null;
   userRole: UserRole;
   setUserRole: (role: UserRole) => void;
+  premiumPlan: PremiumPlan;
+  premiumUntil: string | null;
+  setPremiumAccess: (plan: PremiumPlan, until: string | null) => void;
+  isPremium: boolean;
   isAdmin: boolean;
   isAuthor: boolean;
   isGuest: boolean;
@@ -36,6 +48,10 @@ const AuthContext = createContext<AuthContextValue>({
   userPhotoUrl: null,
   userRole: "guest",
   setUserRole: () => {},
+  premiumPlan: "free",
+  premiumUntil: null,
+  setPremiumAccess: () => {},
+  isPremium: false,
   isAdmin: false,
   isAuthor: false,
   isGuest: true,
@@ -43,7 +59,7 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 /** Fetch role from server API — works even if client Firestore is blocked */
-async function fetchRoleFromServer(user: FirebaseUser): Promise<UserRole> {
+async function fetchRoleFromServer(user: FirebaseUser): Promise<AccountAccess> {
   try {
     const res = await fetch("/api/auth/check-role", {
       method: "POST",
@@ -55,11 +71,29 @@ async function fetchRoleFromServer(user: FirebaseUser): Promise<UserRole> {
         avatar: user.photoURL,
       }),
     });
-    if (!res.ok) return "guest";
+    if (!res.ok) return { role: "guest", premiumPlan: "free", premiumUntil: null };
     const data = await res.json();
-    return (data.role as UserRole) || "guest";
+    return {
+      role: (data.role as UserRole) || "guest",
+      premiumPlan: data.premiumPlan === "ultra" || data.premiumPlan === "ultra-pro" ? data.premiumPlan : "free",
+      premiumUntil: typeof data.premiumUntil === "string" ? data.premiumUntil : null,
+    };
   } catch {
-    return "guest";
+    return { role: "guest", premiumPlan: "free", premiumUntil: null };
+  }
+}
+
+async function subscribeAccountByDefault(user: FirebaseUser) {
+  if (!user.email) return;
+  try {
+    const token = await user.getIdToken();
+    await fetch("/api/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action: "account" }),
+    });
+  } catch {
+    // Subscription must not block sign-in; it will be retried on the next session.
   }
 }
 
@@ -67,6 +101,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [userRole, setUserRole] = useState<UserRole>("guest");
+  const [premiumPlan, setPremiumPlan] = useState<PremiumPlan>("free");
+  const [premiumUntil, setPremiumUntil] = useState<string | null>(null);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -84,12 +120,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setFirebaseUser(user);
           if (user) {
             // Use server API to resolve role — avoids all client Firestore issues
-            fetchRoleFromServer(user).then((role) => {
-              setUserRole(role);
+            fetchRoleFromServer(user).then((account) => {
+              setUserRole(account.role);
+              setPremiumPlan(account.premiumPlan);
+              setPremiumUntil(account.premiumUntil);
               setAuthLoading(false);
             });
+            void subscribeAccountByDefault(user);
           } else {
             setUserRole("guest");
+            setPremiumPlan("free");
+            setPremiumUntil(null);
             setAuthLoading(false);
           }
         });
@@ -148,6 +189,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Incorrect password. Please try again.");
       } else if (code === "auth/user-not-found") {
         throw new Error("No account found with this email.");
+      } else if (code === "auth/operation-not-allowed") {
+        throw new Error("Email/password sign-in is not enabled yet.");
       } else if (code === "auth/invalid-email") {
         throw new Error("Invalid email address.");
       } else if (code === "auth/too-many-requests") {
@@ -168,6 +211,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const code = (err as { code?: string })?.code;
       if (code === "auth/email-already-in-use") {
         throw new Error("An account with this email already exists.");
+      } else if (code === "auth/operation-not-allowed") {
+        throw new Error("Email/password account creation is not enabled yet.");
       } else if (code === "auth/weak-password") {
         throw new Error("Password must be at least 6 characters.");
       } else if (code === "auth/invalid-email") {
@@ -183,6 +228,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { signOut: fbSignOut } = await import("firebase/auth");
       await fbSignOut(auth);
       setUserRole("guest");
+      setPremiumPlan("free");
+      setPremiumUntil(null);
     } catch {}
   }, []);
 
@@ -203,6 +250,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         userPhotoUrl: firebaseUser?.photoURL ?? null,
         userRole,
         setUserRole,
+        premiumPlan,
+        premiumUntil,
+        setPremiumAccess: (plan, until) => {
+          setPremiumPlan(plan);
+          setPremiumUntil(until);
+        },
+        isPremium: premiumPlan !== "free" && (!premiumUntil || new Date(premiumUntil).getTime() > Date.now()),
         isAdmin: userRole === "admin",
         isAuthor: userRole === "author",
         isGuest: !isLoggedIn && userRole === "guest",

@@ -14,12 +14,13 @@
  */
 
 import { NextRequest } from "next/server";
-import { createDoc, generateSlug, getStockImageUrl } from "@/lib/firestore-rest";
+import { createDoc, generateSlug } from "@/lib/firestore-rest";
 import { verifyAuth, unauthorized } from "@/lib/api-auth";
 
 export const maxDuration = 300; // 5 min for bulk
 
 const GEMINI_KEY = () => (process.env.GEMINI_API_KEY || "").trim();
+const STORAGE_BUCKET = (process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "loktantravani-2d159.firebasestorage.app").trim();
 
 async function gemini(prompt: string): Promise<string> {
   const key = GEMINI_KEY();
@@ -36,6 +37,39 @@ async function gemini(prompt: string): Promise<string> {
   const data = await res.json();
   const candidates = data.candidates as Array<{ content: { parts: Array<{ text?: string }> } }> | undefined;
   return candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+}
+
+async function generateCartoonImage(prompt: string): Promise<string> {
+  const key = GEMINI_KEY();
+  if (!key) return "";
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${key}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        instances: [{ prompt: `${prompt}. Bold editorial caricature, satirical newspaper cartoon, exaggerated features, vibrant colors, thick ink outlines. No text, labels, photographs, or photorealism.` }],
+        parameters: { sampleCount: 1, aspectRatio: "16:9" },
+      }),
+    });
+    if (!res.ok) return "";
+
+    const data = await res.json();
+    const image = data.predictions?.[0]?.bytesBase64Encoded;
+    if (!image) return "";
+
+    const filename = `articles/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+    const uploadRes = await fetch(
+      `https://firebasestorage.googleapis.com/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(filename)}?uploadType=media`,
+      { method: "POST", headers: { "Content-Type": "image/png" }, body: Buffer.from(image, "base64") }
+    );
+    if (!uploadRes.ok) return "";
+
+    const uploaded = await uploadRes.json();
+    return `https://firebasestorage.googleapis.com/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(uploaded.name)}?alt=media&token=${uploaded.downloadTokens || ""}`;
+  } catch {
+    return "";
+  }
 }
 
 function parseJSON(text: string): Record<string, unknown> | null {
@@ -158,11 +192,16 @@ Return ONLY valid JSON:
               continue;
             }
 
-            // Save to Firestore
+            const headline = (parsed.headline as string) || topic;
+            const imageUrl = await generateCartoonImage(
+              (parsed.imagePrompt as string) || `Editorial caricature for ${headline}`
+            );
+
+            // Save to Firestore. A failed cartoon generation leaves no image rather than using stock photography.
             const savedId = await createDoc("posts", {
-              title: (parsed.headline as string) || topic,
+              title: headline,
               titleHi: (parsed.headlineHi as string) || "",
-              slug: generateSlug((parsed.headline as string) || topic),
+              slug: generateSlug(headline),
               summary: (parsed.summary as string) || "",
               summaryHi: "",
               content: (parsed.content as string) || "",
@@ -171,7 +210,7 @@ Return ONLY valid JSON:
               section: "Main Feed",
               author,
               authorRole: "agent",
-              imageUrl: getStockImageUrl(section, (parsed.headline as string) || topic),
+              imageUrl,
               status: "draft",
               tags: [section.toLowerCase().replace(/\s+/g, "-"), "ai-generated", "bulk"],
               readingTimeMin: Math.ceil(wordCount / 200),

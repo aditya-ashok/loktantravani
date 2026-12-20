@@ -35,21 +35,27 @@ export async function POST(req: NextRequest) {
     const ext = file.name.split(".").pop() || "png";
     const filename = `articles/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(filename)}?uploadType=media`;
+    const downloadToken = crypto.randomUUID();
+    const bearerToken = req.headers.get("authorization");
 
     const res = await fetch(uploadUrl, {
       method: "POST",
-      headers: { "Content-Type": file.type },
+      headers: {
+        "Content-Type": file.type,
+        "x-goog-meta-firebaseStorageDownloadTokens": downloadToken,
+        ...(bearerToken?.startsWith("Bearer ") ? { Authorization: bearerToken } : {}),
+      },
       body: buffer,
     });
 
     if (!res.ok) {
       const errorText = await res.text();
       console.error("Storage upload failed:", errorText);
-      return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+      return NextResponse.json({ error: `Storage rejected the upload: ${errorText.slice(0, 300)}` }, { status: 502 });
     }
 
     const data = await res.json();
-    const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(data.name)}?alt=media&token=${data.downloadTokens || ""}`;
+    const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(data.name)}?alt=media&token=${data.downloadTokens || downloadToken}`;
 
     return NextResponse.json({ imageUrl: downloadUrl });
   } catch (err) {

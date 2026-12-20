@@ -8,7 +8,7 @@ const RESEND_KEY = () => (process.env.RESEND_API_KEY || "").trim();
 
 export async function POST(req: NextRequest) {
   try {
-    const { type, email, name, title, slug, reason } = await req.json();
+    const { type, email, name, title, slug, category, reason } = await req.json();
     if (!type || !email) {
       return NextResponse.json({ error: "type and email required" }, { status: 400 });
     }
@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
 
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://loktantravani.in";
     const greeting = name ? `Dear ${name}` : "Dear Contributor";
+    const categoryPath = typeof category === "string" && category.trim()
+      ? `/${category.trim().toLowerCase().replace(/\s+/g, "-")}`
+      : "/blog";
+    const articleUrl = `${siteUrl}${categoryPath}/${slug}`;
 
     let subject: string;
     let html: string;
@@ -36,10 +40,11 @@ export async function POST(req: NextRequest) {
             <p>Great news! Your article <strong>"${title}"</strong> has been reviewed and approved by our editorial team.</p>
             <p>It is now <strong>live on LoktantraVani</strong> — India's 1st AI Newspaper.</p>
             <div style="margin: 24px 0;">
-              <a href="${siteUrl}/blog/${slug}" style="background: #121212; color: white; padding: 12px 24px; text-decoration: none; font-family: sans-serif; font-size: 14px; text-transform: uppercase; letter-spacing: 2px;">
+              <a href="${articleUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #121212; color: white; padding: 12px 24px; text-decoration: none; font-family: sans-serif; font-size: 14px; text-transform: uppercase; letter-spacing: 2px;">
                 Read Your Article →
               </a>
             </div>
+            <p style="font-family: sans-serif; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere;">If the button does not open, use this link: <a href="${articleUrl}" target="_blank" rel="noopener noreferrer">${articleUrl}</a></p>
             <p>Thank you for contributing to LoktantraVani. We encourage you to write more and share your article on social media.</p>
             <hr style="border: none; border-top: 1px solid #ddd; margin: 24px 0;" />
             <p style="font-size: 12px; color: #727272;">LoktantraVani — लोकतंत्रवाणी | India's 1st AI Newspaper</p>

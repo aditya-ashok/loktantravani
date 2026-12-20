@@ -106,33 +106,37 @@ async function fetchAds(): Promise<{ title: string; brand: string; imageUrl: str
  */
 function renderDisplayAd(ad: { title: string; brand: string; content?: string; imageUrl: string; link: string } | null, idx = 0): string {
   const schemes = [
-    { bg: "#0f2a4a", fg: "#ffffff", accent: "#ff9933" },
-    { bg: "#7a1010", fg: "#ffffff", accent: "#ffd8a8" },
-    { bg: "#ff9933", fg: "#1a1a1a", accent: "#7a1010" },
+    { fg: "#111111", accent: "#c41e1e" },
+    { fg: "#111111", accent: "#b56b00" },
+    { fg: "#111111", accent: "#2d5f3b" },
   ];
   const c = schemes[idx % schemes.length];
+  const houseArt = ["/images/epaper-family-ad.png"];
   const a = ad || {
     title: "The Vani Morning Brief — Tomorrow's Front Page, Tonight",
     brand: "LoktantraVani",
-    content: "India's first AI-composed daily digest, free in your inbox every morning at 7:30.",
-    imageUrl: "",
+    content: "The essential India briefing, delivered before the first cup of chai. Sharp reporting, opinion and illustrated satire.",
+    imageUrl: houseArt[idx % houseArt.length],
     link: "https://loktantravani.in",
   };
-  const img = a.imageUrl
-    ? `<div class="dad-img" style="background-image:url('${a.imageUrl}')"></div>`
-    : "";
+  // The ePaper has a consistent illustrated-ad policy. Keep campaign copy
+  // from the booked placement, but always pair it with newspaper-owned art
+  // so print never falls back to a stock image or a blank panel.
+  const visualUrl = houseArt[idx % houseArt.length];
+  const img = `<div class="dad-art-wrap"><img class="dad-art" src="${visualUrl}" alt="" /></div>`;
   const open = a.link ? `<a href="${a.link}" target="_blank" style="text-decoration:none;">` : "";
   const close = a.link ? "</a>" : "";
   const ctaText = a.link ? a.link.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "") : "loktantravani.in";
-  return `${open}<div class="display-ad${a.imageUrl ? "" : " dad-noimg"}" style="background:${c.bg};color:${c.fg};">
-    <div class="dad-body">
-      <div class="dad-label" style="color:${c.accent};">Advertisement</div>
-      <div class="dad-brand" style="color:${c.accent};">${a.brand || ""}</div>
+  return `${open}<div class="display-ad" style="--ad-accent:${c.accent};color:${c.fg};">
+    <div class="dad-copy">
+      <div class="dad-label">Advertisement</div>
+      <div class="dad-brand">${a.brand || ""}</div>
       <div class="dad-title">${a.title}</div>
       ${a.content ? `<div class="dad-desc">${a.content.slice(0, 220)}</div>` : ""}
-      <div class="dad-cta" style="border-color:${c.accent};color:${c.accent};">${ctaText} →</div>
+      <div class="dad-cta">${ctaText} →</div>
     </div>
     ${img}
+    <div class="dad-folio">LoktantraVani Partner Edition</div>
   </div>${close}`;
 }
 
@@ -274,7 +278,7 @@ function renderPullQuote(text: string): string {
  */
 const HOUSE_PROMOS = [
   `<div class="promo promo-dark">
-    <img class="promo-img" src="https://firebasestorage.googleapis.com/v0/b/loktantravani-2d159.firebasestorage.app/o/caricatures%2F1783246528118-h09idm.png?alt=media&token=3a58255d-eb8d-4fb9-a1bf-26029e67def8" alt="" />
+    <img class="promo-img" src="/images/epaper-family-ad.png" alt="" />
     <div class="promo-text">
       <div class="promo-kicker">Every morning · 7:30 AM</div>
       <div class="promo-title">The Vani Morning Brief</div>
@@ -283,7 +287,7 @@ const HOUSE_PROMOS = [
     </div>
   </div>`,
   `<div class="promo promo-border">
-    <img class="promo-img" src="https://firebasestorage.googleapis.com/v0/b/loktantravani-2d159.firebasestorage.app/o/caricatures%2F1783246553699-iwle06.png?alt=media&token=fcf1cfc1-16bd-4385-9ca5-5c47fc639e3e" alt="" />
+    <img class="promo-img" src="/images/epaper-family-ad.png" alt="" />
     <div class="promo-text">
       <div class="promo-kicker">Your byline here</div>
       <div class="promo-title">Write for LoktantraVani</div>
@@ -292,7 +296,7 @@ const HOUSE_PROMOS = [
     </div>
   </div>`,
   `<div class="promo promo-orange">
-    <img class="promo-img" src="https://firebasestorage.googleapis.com/v0/b/loktantravani-2d159.firebasestorage.app/o/caricatures%2F1783246562988-1363ne.png?alt=media&token=317eece7-a749-41c3-bf05-571e3e22e9fb" alt="" />
+    <img class="promo-img" src="/images/epaper-family-ad.png" alt="" />
     <div class="promo-text">
       <div class="promo-kicker">Advertise with us</div>
       <div class="promo-title">Reach New India, Every Day</div>
@@ -301,7 +305,7 @@ const HOUSE_PROMOS = [
     </div>
   </div>`,
   `<div class="promo promo-border">
-    <img class="promo-img" src="https://firebasestorage.googleapis.com/v0/b/loktantravani-2d159.firebasestorage.app/o/caricatures%2F1783246570169-n5i9zo.png?alt=media&token=3cbcfc40-dab6-4708-81a0-71b0321db70e" alt="" />
+    <img class="promo-img" src="/images/epaper-family-ad.png" alt="" />
     <div class="promo-text">
       <div class="promo-kicker">पढ़िए हिंदी में</div>
       <div class="promo-title">लोकतंत्रवाणी हिंदी संस्करण</div>
@@ -310,7 +314,7 @@ const HOUSE_PROMOS = [
     </div>
   </div>`,
   `<div class="promo promo-dark">
-    <img class="promo-img" src="https://firebasestorage.googleapis.com/v0/b/loktantravani-2d159.firebasestorage.app/o/caricatures%2F1783246577457-5pfgla.png?alt=media&token=cfe7e566-081f-4c54-b420-d0f6af92f459" alt="" />
+    <img class="promo-img" src="/images/epaper-family-ad.png" alt="" />
     <div class="promo-text">
       <div class="promo-kicker">Ask the newsroom</div>
       <div class="promo-title">Meet VaniBot</div>
@@ -336,118 +340,10 @@ const HOUSE_PROMOS = [
   </div>`,
 ];
 
-/**
- * Client-side gap filler: measures each rendered page (after images load)
- * and inserts as many house promos as actually fit in the leftover space.
- * Server-side word counts can't see real rendered heights, so this is the
- * only reliable way to leave no blank column inches.
- */
 function fillerScript(autoPrint = false): string {
   return `<script>
   var AUTO_PRINT = ${autoPrint ? "true" : "false"};
-  var PROMOS = ${JSON.stringify(HOUSE_PROMOS)};
-  // Typesetter pass: fixed A4 pages clip overflowing content, so trim the
-  // last text block(s) with an ellipsis until every page fits above its
-  // footer. Runs before gap filling.
-  function fitPages() {
-    document.querySelectorAll(".page").forEach(function (page) {
-      // OpEd pages are pre-paginated; the front page is hand-budgeted.
-      // Trimming either mid-image-load guts real content permanently.
-      if (page.classList.contains("opeed-page") || page.classList.contains("front-page")) return;
-      var footer = page.querySelector(".page-footer");
-      if (!footer) return;
-      var limit = function () { return page.getBoundingClientRect().bottom - 54; };
-      var overflows = function () {
-        var kids = Array.prototype.filter.call(page.children, function (el) { return el !== footer; });
-        var last = kids[kids.length - 1];
-        return last && last.getBoundingClientRect().bottom > limit();
-      };
-      var guard = 300;
-      while (overflows() && guard-- > 0) {
-        var bodies = page.querySelectorAll(".col-body, .lead-content p, .lead-grid-text p, .fp-excerpt, .ab-bio");
-        var target = null;
-        for (var i = bodies.length - 1; i >= 0; i--) {
-          if (bodies[i].textContent.trim().length > 0) { target = bodies[i]; break; }
-        }
-        if (target && target.textContent.length > 90) {
-          var t = target.textContent.replace(/[…\s]+$/, "");
-          target.textContent = t.slice(0, Math.floor(t.length * 0.88)).replace(/\s+\S*$/, "") + "…";
-        } else if (target) {
-          target.remove();
-        } else {
-          // No text left to trim — drop trailing decorations (quotes, boxes)
-          var kids = Array.prototype.filter.call(page.children, function (el) { return el !== footer; });
-          var last = kids[kids.length - 1];
-          if (last) last.remove(); else break;
-        }
-      }
-    });
-  }
-
-  // Image heights are fixed in CSS, so layout is stable at DOM-ready — do
-  // not wait for window.load (one stalled image would block filling forever).
-  function fillPages() {
-    var k = 0;
-    document.querySelectorAll(".page").forEach(function (page) {
-      // The front page carries a real display ad — no house promos there.
-      if (page.classList.contains("front-page")) return;
-      var footer = page.querySelector(".page-footer");
-      if (!footer) return;
-      var measure = function () {
-        var kids = Array.prototype.filter.call(page.children, function (el) { return el !== footer; });
-        var last = kids[kids.length - 1];
-        return last ? page.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom - 50 : 0;
-      };
-      var inserted = null;
-      for (var i = 0; i < 3; i++) {
-        var g = measure();
-        if (g < 130) break;
-        inserted = document.createElement("div");
-        if (g >= 300) {
-          // Tall gap: alternate between 2-up squares and a wide+square mixed row
-          inserted.className = k % 2 === 0 ? "filler-row filler-2" : "filler-row filler-mixed";
-          inserted.innerHTML = PROMOS[k++ % PROMOS.length] + PROMOS[k++ % PROMOS.length];
-        } else {
-          // Short gap: one wide rectangle strip
-          inserted.className = "filler-row filler-1";
-          inserted.innerHTML = PROMOS[k++ % PROMOS.length];
-        }
-        page.insertBefore(inserted, footer);
-      }
-      // Absorb whatever sliver remains into the last promo's padding so the
-      // page ends flush at the footer like a typeset broadsheet.
-      var leftover = measure();
-      if (inserted && leftover > 12) {
-        var promoEl = inserted.querySelector(".promo");
-        if (promoEl) {
-          var pad = Math.min(leftover / 2, 220);
-          promoEl.style.paddingTop = (12 + pad) + "px";
-          promoEl.style.paddingBottom = (12 + pad) + "px";
-        }
-      }
-    });
-  }
-  // Trimming is destructive — measuring while images/webfonts are still
-  // loading guts real content that would have fit. Typeset exactly once,
-  // after BOTH window.load and fonts.ready settle the metrics (with a
-  // hard 8s fallback in case a stalled image never fires load).
-  var typesetDone = false;
-  function typeset() {
-    if (typesetDone) return;
-    typesetDone = true;
-    fitPages();
-    fillPages();
-    if (AUTO_PRINT) setTimeout(function () { window.print(); }, 400);
-  }
-  var loadDone = document.readyState === "complete";
-  var fontsDone = !(document.fonts && document.fonts.ready);
-  function maybeTypeset() { if (loadDone && fontsDone) setTimeout(typeset, 120); }
-  window.addEventListener("load", function () { loadDone = true; maybeTypeset(); });
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { fontsDone = true; maybeTypeset(); });
-  }
-  setTimeout(typeset, 8000);
-  maybeTypeset();
+  if (AUTO_PRINT) window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });
   // Double-click any story to open it full-page on the site
   document.addEventListener("dblclick", function (e) {
     var el = e.target && e.target.closest ? e.target.closest("[data-slug]") : null;
@@ -878,17 +774,28 @@ export async function GET(req: NextRequest) {
     }
   }
   void opedTempPageNum;
-  // A2 pages hold several stories — merge adjacent thin section plans so
-  // no page carries one lonely article in a sea of house promos.
-  for (let i = 0; i < pagesPlan.length - 1; ) {
-    const a = pagesPlan[i], b = pagesPlan[i + 1];
-    if (!a.prerendered && !b.prerendered && a.articles.length + b.articles.length <= ARTICLES_PER_PAGE) {
-      a.section = a.section === b.section ? a.section : `${a.section} · ${b.section}`;
-      a.pageLabel = a.section;
-      a.articles = a.articles.concat(b.articles);
-      pagesPlan.splice(i + 1, 1);
-    } else i++;
+  // Section allocation creates thin pages when a section has only one story.
+  // Repack standard reporting into balanced broadsheet pages; long-form
+  // OpEds retain their dedicated, pre-paginated spreads.
+  const standardPlans = pagesPlan.filter(plan => !plan.prerendered);
+  const opEdPlans = pagesPlan.filter(plan => plan.prerendered);
+  const standardArticles = standardPlans.flatMap(plan => plan.articles);
+  const balancedPlans: PagePlan[] = [];
+  if (standardArticles.length > 0) {
+    const pageCount = Math.ceil(standardArticles.length / ARTICLES_PER_PAGE);
+    let cursor = 0;
+    for (let page = 0; page < pageCount; page++) {
+      const remaining = standardArticles.length - cursor;
+      const pagesRemaining = pageCount - page;
+      const size = Math.min(ARTICLES_PER_PAGE, Math.ceil(remaining / pagesRemaining));
+      const articles = standardArticles.slice(cursor, cursor + size);
+      cursor += size;
+      const names = [...new Set(articles.map(article => article.category || "General"))];
+      const section = names.slice(0, 3).join(" · ") + (names.length > 3 ? " · More" : "");
+      balancedPlans.push({ section, articles, pageLabel: section });
+    }
   }
+  pagesPlan.splice(0, pagesPlan.length, ...balancedPlans, ...opEdPlans);
   // Broadsheet discipline: cap total pages generously to accommodate
   // full-length OpEds. Trim non-OpEd overflow first.
   const MAX_SECTION_PAGES = 24;
@@ -1116,6 +1023,19 @@ export async function GET(req: NextRequest) {
   .fp-index { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; border-top: 1.5px solid #1a1a1a; border-bottom: 0.5px solid #999; padding: 5px 0; margin-top: 10px; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #444; }
   .fp-index-item strong { color: #111; font-weight: 700; }
   .fp-index-sep { color: #ccc; }
+  .fp-lower-rail { height: 460px; margin-top: 10px; border-top: 2px solid #1a1a1a; border-bottom: 1px solid #1a1a1a; display: grid; grid-template-columns: 40px 1fr; }
+  .fp-lower-label { writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; justify-content: center; border-right: 0.5px solid #bbb; color: #c41e1e; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 3px; }
+  .fp-lower-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); }
+  .fp-lower-item { padding: 10px 12px; border-right: 0.5px solid #ccc; border-bottom: 0.5px solid #ccc; overflow: hidden; }
+  .fp-lower-item:nth-child(3n) { border-right: none; }
+  .fp-lower-item:nth-child(n + 4) { border-bottom: none; }
+  .fp-lower-cat { color: #c41e1e; font-size: 7px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.8px; margin-bottom: 3px; }
+  .fp-lower-item h3 { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 900; line-height: 1.14; color: #111; margin-bottom: 4px; }
+  .fp-lower-item p { font-size: 8px; line-height: 1.45; color: #444; text-align: justify; }
+  /* A real front page reserves its lower third for a booked display ad.
+     The precise height leaves a deliberate rule between the final news deck
+     and the campaign, rather than allowing either block to overlap. */
+  .front-page .display-ad { position: absolute; left: 24px; right: 24px; bottom: 40px; height: 640px; min-height: 640px; margin: 0; }
 
   /* ── Single leftover article: full width, body flows in 3 columns ── */
   .single-col .col-article { margin-bottom: 10px; }
@@ -1132,23 +1052,24 @@ export async function GET(req: NextRequest) {
   .filler-mixed { grid-template-columns: 2fr 1fr; }
   .filler-mixed .promo:last-child { flex-direction: column; text-align: center; }
   .filler-mixed .promo:last-child .promo-img { width: 100%; height: 64px; }
-  .promo { padding: 12px 16px; display: flex; align-items: center; gap: 16px; text-align: left; page-break-inside: avoid; }
-  .promo-img { width: 150px; height: 90px; object-fit: cover; flex-shrink: 0; border: 1.5px solid rgba(0,0,0,0.25); }
-  .promo-dark .promo-img { border-color: rgba(255,153,51,0.6); }
+  .promo { padding: 12px 0; display: flex; align-items: center; gap: 16px; text-align: left; border-top: 1px solid #1a1a1a; page-break-inside: avoid; }
+  .promo-img { width: 150px; height: 90px; object-fit: contain; object-position: right center; flex-shrink: 0; }
   .promo-text { flex: 1; min-width: 0; }
   .filler-2 .promo, .filler-3 .promo { flex-direction: column; text-align: center; }
   .filler-2 .promo-img, .filler-3 .promo-img { width: 100%; height: 70px; }
-  .promo-dark { background: #1a1a1a; color: #fff; }
-  .promo-dark .promo-cta { color: #ff9933; }
-  .promo-border { border: 2px solid #1a1a1a; background: #fbf9f4; color: #1a1a1a; }
+  .promo-dark { background: transparent; color: #1a1a1a; }
+  .promo-dark .promo-cta { color: #c41e1e; }
+  .promo-border { border: none; border-top: 1px solid #1a1a1a; background: transparent; color: #1a1a1a; }
   .promo-border .promo-cta { color: #c41e1e; }
-  .promo-orange { background: #ff9933; color: #1a1a1a; }
-  .promo-orange .promo-cta { color: #7a1010; }
+  .promo-orange { background: transparent; color: #1a1a1a; }
+  .promo-orange .promo-cta { color: #c41e1e; }
   .promo-kicker { font-size: 6.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 3px; opacity: 0.7; margin-bottom: 4px; }
   .promo-title { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 900; line-height: 1.1; margin-bottom: 5px; }
   .promo-body { font-size: 7.5px; line-height: 1.5; opacity: 0.85; margin-bottom: 6px; }
   .promo-cta { font-size: 7.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; }
-
+  .print-promo-band { border-top: 1.5px solid #1a1a1a; padding-top: 8px; }
+  .print-promo-band .promo { min-height: 104px; }
+  .print-promo-band.filler-2 .promo { min-height: 146px; }
   /* ── AI edition blocks — newsprint rules, no card boxes ── */
   .glance-box { border-top: 2px solid #1a1a1a; padding-top: 4px; margin-bottom: 9px; }
   .glance-box h3 { font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 2.5px; color: #c41e1e; padding-bottom: 3px; margin-bottom: 2px; }
@@ -1191,24 +1112,19 @@ export async function GET(req: NextRequest) {
   @media print { .page-ad-wrap { display: none; } }
 
   /* ── Large display ad (bottom of front page + every 3rd page) ── */
-  .display-ad { display: grid; grid-template-columns: 1fr 190px; min-height: 120px; margin-top: 12px; page-break-inside: avoid; }
-  .display-ad .dad-body { padding: 16px 20px; display: flex; flex-direction: column; justify-content: center; }
-  .display-ad .dad-label { font-size: 5.5px; text-transform: uppercase; letter-spacing: 3px; opacity: 0.8; margin-bottom: 4px; }
-  .display-ad .dad-brand { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 2.5px; margin-bottom: 3px; }
-  .display-ad .dad-title { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 900; line-height: 1.1; margin-bottom: 8px; }
-  .display-ad .dad-desc { font-size: 9px; line-height: 1.6; opacity: 0.85; margin-bottom: 10px; max-width: 480px; }
-  .display-ad .dad-cta { align-self: flex-start; font-size: 7.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; border: 1.5px solid; padding: 4px 12px; }
-  .display-ad.dad-noimg { grid-template-columns: 1fr; }
-  .display-ad.dad-noimg .dad-body { align-items: center; text-align: center; }
-  .display-ad.dad-noimg .dad-desc { max-width: 560px; }
-  .display-ad.dad-noimg .dad-cta { align-self: center; }
-  .display-ad .dad-img { background-size: cover; background-position: center 25%; }
+  .display-ad { position: relative; min-height: 214px; margin-top: 12px; border-top: 3px double #1a1a1a; border-bottom: 1px solid #1a1a1a; overflow: hidden; page-break-inside: avoid; background: #fdfcf8; }
+  .display-ad .dad-copy { position: relative; z-index: 2; width: 53%; min-height: 100%; padding: 28px 0 26px 12px; display: flex; flex-direction: column; justify-content: center; }
+  .display-ad .dad-label { font-size: 6px; text-transform: uppercase; letter-spacing: 3px; color: var(--ad-accent); margin-bottom: 8px; }
+  .display-ad .dad-brand { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 2.8px; color: var(--ad-accent); margin-bottom: 6px; }
+  .display-ad .dad-title { font-family: 'Playfair Display', serif; font-size: 30px; font-weight: 900; line-height: 1.06; margin-bottom: 10px; max-width: 540px; }
+  .display-ad .dad-desc { font-size: 10px; line-height: 1.58; opacity: 0.9; margin-bottom: 14px; max-width: 480px; }
+  .display-ad .dad-cta { align-self: flex-start; font-size: 7.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: var(--ad-accent); border-bottom: 1px solid var(--ad-accent); padding-bottom: 3px; }
+  .display-ad .dad-art-wrap { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; width: 55%; display: flex; align-items: flex-end; justify-content: flex-end; overflow: hidden; }
+  .display-ad .dad-art { width: 118%; max-width: none; height: auto; max-height: 104%; object-fit: contain; object-position: right bottom; display: block; }
+  .display-ad .dad-folio { position: absolute; z-index: 2; right: 12px; bottom: 8px; font-size: 5.5px; color: #777; text-transform: uppercase; letter-spacing: 2px; }
 
   /* ── Ads ── */
-  .ad-slot {
-    background: #f5f5f5; border: 0.5px solid #ddd; padding: 8px; margin: 14px 0; text-align: center;
-    page-break-inside: avoid;
-  }
+  .ad-slot { border-top: 1px solid #999; border-bottom: 1px solid #999; padding: 8px 0; margin: 14px 0; text-align: center; page-break-inside: avoid; }
   .ad-label { font-size: 5.5px; text-transform: uppercase; letter-spacing: 3px; color: #999; margin-bottom: 2px; }
   .ad-content { font-size: 9px; font-weight: 700; color: #333; letter-spacing: 0.5px; }
 
@@ -1394,6 +1310,20 @@ export async function GET(req: NextRequest) {
       }).join("<span class='fp-index-sep'>|</span>")}
     </div>
 
+    <!-- Lower news rail fills the fixed broadsheet column inches above the display ad. -->
+    <section class="fp-lower-rail">
+      <div class="fp-lower-label">More Inside</div>
+      <div class="fp-lower-grid">
+        ${frontPageHeadlines.slice(1, 7).map(h => `
+          <article class="fp-lower-item" ${h.slug ? `data-slug="${h.slug}"` : ""}>
+            <div class="fp-lower-cat">${h.sectionName} · Page ${h.pageNo}</div>
+            <h3>${h.title}</h3>
+            <p>${(h.summary || "").slice(0, 125)}<span class="jump"> Read on P${h.pageNo}</span></p>
+          </article>
+        `).join("")}
+      </div>
+    </section>
+
     ${renderDisplayAd(adsData[0] || null, 0)}
 
     <div class="page-footer">
@@ -1416,11 +1346,7 @@ export async function GET(req: NextRequest) {
     } else {
       pageHTML = renderPage(plan.section, plan.articles, pageNum, totalPages, dateFormatted, authorsMap);
     }
-    // Insert ad after every 3rd page (skip on empty placeholder entries)
-    const showAd = pageHTML !== "" && i > 0 && i % 3 === 2;
-    // Between-page ads live outside .page — constrain them to page width
-    const adHtml = showAd ? `<div class="page-ad-wrap">${renderDisplayAd(adsData[Math.floor(i / 3) % Math.max(1, adsData.length)] || null, Math.floor(i / 3) + 1)}</div>` : "";
-    return pageHTML + adHtml;
+    return pageHTML;
   }).join("");
 
   // Page navigation

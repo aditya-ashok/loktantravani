@@ -36,7 +36,9 @@ export async function getPosts(status: string = "published", limit: number = 50,
         },
       },
       orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-      limit: 250, // Fetch enough to cover language filtering, slice to limit later
+      // Author archives can request more than the front page. The final slice
+      // still enforces the caller's limit after language filtering.
+      limit: Math.min(Math.max(limit, 250), 1000),
     };
 
     const res = await fetch(`${BASE}:runQuery`, {
@@ -137,6 +139,10 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
       updatedAt: data.updatedAt ? new Date(data.updatedAt) : new Date(),
       isBreaking: !!data.isBreaking,
     } as Post & { authorPhoto?: string; authorDesignation?: string; authorBio?: string; authorNameHi?: string; authorDesignationHi?: string; authorBioHi?: string };
+
+    // Direct article URLs must never bypass editorial review. List pages
+    // already filter on status, but this lookup is also used by public routes.
+    if (post.status !== "published") return null;
 
     // Fetch author info from users collection (exact name match)
     try {

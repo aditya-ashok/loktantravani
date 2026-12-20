@@ -56,8 +56,10 @@ export const AUTHORS: AuthorProfile[] = [
     alumniOf: "IIIT Bangalore",
     location: "Bangalore, India",
     social: {
-      twitter: "https://twitter.com/adityaashok",
-      linkedin: "https://www.linkedin.com/in/adityaashok",
+      twitter: "https://x.com/theadityaashok",
+      linkedin: "https://www.linkedin.com/in/aditya-ashok-india/",
+      instagram: "https://www.instagram.com/theadityaashok/",
+      facebook: "https://www.facebook.com/theadityaashok/",
       website: "https://kautilya.world",
     },
   },
@@ -144,7 +146,7 @@ export const AUTHORS: AuthorProfile[] = [
   {
     name: "Bhavya Razshree",
     nameHi: "भव्या रज़श्री",
-    email: "bhavyarazershree@gmail.com",
+    email: "advbhavyarazshree@gmail.com",
     role: "author",
     designation: "Co-Founder, LawSarathi | Advocate, Delhi Courts",
     designationHi: "सह-संस्थापक, लॉसारथी | अधिवक्ता, दिल्ली न्यायालय",
@@ -165,6 +167,17 @@ export const AUTHORS: AuthorProfile[] = [
     social: {
       website: "https://loktantravani.in/about",
     },
+  },
+  {
+    name: "Kuldeep Sharma",
+    nameHi: "कुलदीप शर्मा",
+    email: "",
+    role: "author",
+    designation: "Indian Forest Service Officer | Building forests for Viksit Bharat",
+    designationHi: "भारतीय वन सेवा अधिकारी | विकसित भारत के लिए वनों का निर्माण",
+    bio: "Indian Forest Service officer writing on forests, the Himalaya, conservation, and public service.",
+    bioHi: "भारतीय वन सेवा अधिकारी। वन, हिमालय, संरक्षण और लोकसेवा के अनुभवों पर लिखते हैं।",
+    location: "India",
   },
   {
     name: "Admin",

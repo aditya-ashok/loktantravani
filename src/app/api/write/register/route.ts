@@ -10,8 +10,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { uid, name, email, phone, education, age, gender, college, linkedin, twitter, bio, photoUrl } = body;
 
-    if (!uid || !email || !name) {
-      return NextResponse.json({ error: "uid, name, and email required" }, { status: 400 });
+    if (!uid || !name) {
+      return NextResponse.json({ error: "uid and name required" }, { status: 400 });
     }
 
     // Check if user already exists
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
     await setDoc(`users/${uid}`, {
       name,
-      email,
+      email: email || "",
       role: "contributor",
       phone: phone || "",
       education: education || "",

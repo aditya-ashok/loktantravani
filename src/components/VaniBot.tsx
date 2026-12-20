@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageSquare, X, Send, Bot, User, Sparkles, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { MessageSquare, X, Send, Bot, User, Sparkles, Loader2, Maximize2, Minimize2, RotateCcw, Square } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +16,12 @@ interface VaniBotProps {
   articleTitle?: string;
 }
 
+function toPlainText(html: string) {
+  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export default function VaniBot({ articleContext, articleTitle }: VaniBotProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -39,6 +43,11 @@ export default function VaniBot({ articleContext, articleTitle }: VaniBotProps) 
   const [contextReady, setContextReady] = useState(false);
   const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const articleText = useMemo(() => articleContext ? toPlainText(articleContext).slice(0, 2600) : "", [articleContext]);
+  const suggestions = articleTitle
+    ? [t("What are the key points?", "मुख्य बातें क्या हैं?"), t("Why does this matter?", "यह क्यों महत्वपूर्ण है?")]
+    : [t("What are today's top stories?", "आज की प्रमुख खबरें क्या हैं?"), t("Explain the biggest India story", "भारत की सबसे बड़ी खबर समझाइए")];
 
   // Load broader context only after the reader opens the assistant. This keeps
   // the floating widget out of the page's initial network work.
@@ -71,55 +80,72 @@ export default function VaniBot({ articleContext, articleTitle }: VaniBotProps) 
     return () => controller.abort();
   }, [isOpen, contextReady]);
 
+  useEffect(() => () => requestRef.current?.abort(), []);
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || loading) return;
-
-    const userMsg = input.trim();
+  const sendMessage = async (rawMessage: string) => {
+    if (!rawMessage.trim() || loading) return;
+    const userMsg = rawMessage.trim();
     setInput("");
     setError("");
-    setMessages(prev => [...prev, { role: "user", content: userMsg }]);
+    const nextMessages = [...messages, { role: "user" as const, content: userMsg }];
+    setMessages(nextMessages);
     setLoading(true);
+    const controller = new AbortController();
+    requestRef.current = controller;
 
     try {
-      const res = await fetch("/api/ai-generate", {
+      const firstUser = nextMessages.findIndex((message) => message.role === "user");
+      const res = await fetch("/api/vani-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
-          type: "chat",
-          messages: [
-            {
-              role: "system",
-              content: `You are Vani AI, a helpful editorial assistant for LoktantraVani — India's First AI Newspaper.
-${articleTitle ? `You are currently discussing: "${articleTitle}".
-Article context: "${articleContext?.slice(0, 3000)}".` : ""}
-${headlines ? `Today's headlines on LoktantraVani:\n${headlines}` : ""}
-Be concise, professional, and insightful. Use 2 short paragraphs or fewer. Answer questions about any article or news topic.
-Answer in the same language as the user's query (Hindi or English).`
-            },
-            ...messages.slice(-4),
-            { role: "user", content: userMsg }
-          ]
+          language: lang,
+          article: articleTitle ? { title: articleTitle, content: articleText } : undefined,
+          headlines,
+          messages: nextMessages.slice(firstUser).slice(-6),
         }),
       });
       const data = await res.json();
-      if (data.result) {
+      if (res.ok && data.result) {
         setMessages(prev => [...prev, { role: "assistant", content: data.result }]);
       } else {
         throw new Error(data.error || "No answer returned");
       }
-    } catch {
-      setError(t("I couldn't reach Vani AI. Please try again.", "वाणी एआई से संपर्क नहीं हो पाया। कृपया फिर कोशिश करें।"));
-      setMessages(prev => [...prev, { role: "assistant", content: "Sorry, I'm having trouble connecting right now." }]);
+    } catch (requestError) {
+      if (requestError instanceof DOMException && requestError.name === "AbortError") return;
+      setError(requestError instanceof Error ? requestError.message : t("I couldn't reach Vani AI. Please try again.", "वाणी एआई से संपर्क नहीं हो पाया। कृपया फिर कोशिश करें।"));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
+      requestRef.current = null;
     }
+  };
+
+  const handleSend = (event: React.FormEvent) => {
+    event.preventDefault();
+    void sendMessage(input);
+  };
+
+  const cancelRequest = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setLoading(false);
+    setError(t("Response stopped.", "उत्तर रोक दिया गया।"));
+  };
+
+  const resetConversation = () => {
+    if (loading) return;
+    setMessages([{ role: "assistant", content: t(
+      articleTitle ? `Let's talk about "${articleTitle}".` : "What would you like to know?",
+      articleTitle ? `आइए "${articleTitle}" के बारे में बात करें।` : "आप क्या जानना चाहेंगे?"
+    ) }]);
+    setError("");
   };
 
   return (
@@ -151,6 +177,9 @@ Answer in the same language as the user's query (Hindi or English).`
             {/* Header */}
             <div className="bg-black text-white p-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
+                <button onClick={resetConversation} disabled={loading} aria-label="Start a new conversation" className="opacity-40 hover:opacity-100 disabled:opacity-20 transition-opacity">
+                  <RotateCcw className="w-4 h-4" />
+                </button>
                 <div className="w-8 h-8 bg-primary text-white flex items-center justify-center font-newsreader font-black text-lg">V</div>
                 <div>
                    <h4 className="text-[10px] font-inter font-black uppercase tracking-widest leading-none">Vani AI Assistant</h4>
@@ -193,7 +222,7 @@ Answer in the same language as the user's query (Hindi or English).`
                         {m.role === "assistant" ? <Bot className="w-4 h-4" /> : <User className="w-4 h-4" />}
                     </div>
                     <div className={cn(
-                        "p-3 rounded-none border",
+                        "max-w-[82%] whitespace-pre-wrap p-3 rounded-none border leading-relaxed",
                         m.role === "assistant" ? "bg-gray-50 dark:bg-white/5 border-black/5 dark:border-white/5" : "bg-black text-white border-black"
                     )}>
                         {m.content}
@@ -205,12 +234,21 @@ Answer in the same language as the user's query (Hindi or English).`
                       <div className="w-6 h-6 bg-primary/20 text-primary flex items-center justify-center">
                           <Loader2 className="w-3 h-3 animate-spin" />
                       </div>
-                      <div className="p-3 bg-gray-50 border border-black/5 italic text-xs">
-                          Thinking...
+                      <div className="p-3 bg-gray-50 border border-black/5 italic text-xs dark:bg-white/5">
+                          Vani is writing...
                       </div>
                   </div>
               )}
               {error && <p className="text-xs font-inter text-red-600 dark:text-red-400">{error}</p>}
+              {!loading && messages.length === 1 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {suggestions.map((suggestion) => (
+                    <button key={suggestion} onClick={() => void sendMessage(suggestion)} className="border border-primary/40 px-2.5 py-2 text-left text-[10px] font-inter font-bold text-primary transition-colors hover:bg-primary hover:text-white">
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Input */}
@@ -222,14 +260,20 @@ Answer in the same language as the user's query (Hindi or English).`
                 className="flex-1 border-2 border-black dark:border-white/50 bg-white dark:bg-[#1a1a1a] p-2.5 text-xs font-inter font-bold outline-none focus:border-primary transition-colors"
                 autoFocus
               />
-              <button 
-                type="submit"
-                disabled={!input.trim() || loading}
-                aria-label={t("Send message", "संदेश भेजें")}
-                className="bg-black dark:bg-white text-white dark:text-black px-4 font-inter font-black text-[10px] uppercase tracking-widest hover:bg-primary transition-colors disabled:opacity-50"
-              >
-                <Send className="w-4 h-4" />
-              </button>
+              {loading ? (
+                <button type="button" onClick={cancelRequest} aria-label={t("Stop response", "उत्तर रोकें")} className="bg-red-600 px-4 text-white transition-colors hover:bg-red-700">
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                </button>
+              ) : (
+                <button 
+                  type="submit"
+                  disabled={!input.trim()}
+                  aria-label={t("Send message", "संदेश भेजें")}
+                  className="bg-black dark:bg-white text-white dark:text-black px-4 font-inter font-black text-[10px] uppercase tracking-widest hover:bg-primary transition-colors disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              )}
             </form>
           </motion.div>
         )}

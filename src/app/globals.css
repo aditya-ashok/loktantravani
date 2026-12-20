@@ -233,6 +233,22 @@ html, body { overflow-x: hidden; max-width: 100vw; }
   color: hsl(var(--foreground));
   letter-spacing: 0.01em;
 }
+.post-content a {
+  color: #bc4c00;
+  text-decoration: underline;
+  text-decoration-color: rgba(188, 76, 0, 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  font-weight: 650;
+}
+.post-content a:hover {
+  color: #8f3900;
+  text-decoration-color: currentColor;
+}
+.dark .post-content a {
+  color: #ffb26b;
+  text-decoration-color: rgba(255, 178, 107, 0.55);
+}
 .post-content blockquote {
   border-left: 4px solid #ff9933;
   padding: 1.25rem 1.75rem;

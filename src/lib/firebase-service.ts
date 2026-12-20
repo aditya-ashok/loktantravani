@@ -60,7 +60,8 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
   const snap = await getDocs(q);
   if (snap.empty) return null;
   const d = snap.docs[0];
-  return { id: d.id, ...d.data() } as Post;
+  const post = { id: d.id, ...d.data() } as Post;
+  return post.status === "published" ? post : null;
 }
 
 export async function getPostById(id: string): Promise<Post | null> {

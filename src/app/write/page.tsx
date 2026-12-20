@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/lib/auth-context";
 import AuthModal from "@/components/AuthModal";
+import AuthorWorkspace from "@/components/AuthorWorkspace";
 
 const GUIDELINES = [
   { icon: "📰", title: "Opinion & Analysis", desc: "Share your perspective on Indian politics, economy, society, or culture." },
@@ -25,6 +26,7 @@ export default function WritePage() {
   const isContributor = userRole === "contributor" || userRole === "author" || userRole === "admin";
   const [registering, setRegistering] = useState(false);
   const [regSuccess, setRegSuccess] = useState(false);
+  const [registerError, setRegisterError] = useState("");
   const [showAuthModal, setShowAuthModal] = useState(false);
   // Google OAuth is blocked inside in-app browsers (WhatsApp, Instagram, FB)
   const [inAppBrowser, setInAppBrowser] = useState(false);
@@ -33,7 +35,7 @@ export default function WritePage() {
     setInAppBrowser(/WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|wv\)/i.test(ua));
   }, []);
   const [form, setForm] = useState({
-    name: userName || "",
+    name: userName && userName !== "Guest" ? userName : "",
     phone: "",
     education: "",
     age: "",
@@ -47,6 +49,7 @@ export default function WritePage() {
   const handleRegister = async () => {
     if (!userId) return;
     setRegistering(true);
+    setRegisterError("");
     try {
       const res = await fetch("/api/write/register", {
         method: "POST",
@@ -54,7 +57,7 @@ export default function WritePage() {
         body: JSON.stringify({
           uid: userId,
           email: userEmail,
-          name: form.name || userName,
+          name: form.name,
           phone: form.phone,
           education: form.education,
           age: form.age ? parseInt(form.age) : null,
@@ -70,10 +73,94 @@ export default function WritePage() {
         setRegSuccess(true);
         // Reflect the new role immediately — no reload, no "Access Required"
         setUserRole((data.role as "contributor") || "contributor");
+      } else {
+        setRegisterError(data.error || "We could not save your contributor profile.");
       }
-    } catch { /* */ }
+    } catch {
+      setRegisterError("Network error while saving your contributor profile. Please try again.");
+    }
     setRegistering(false);
   };
+
+  if (isLoggedIn) {
+    return (
+      <AuthorWorkspace view="dashboard">
+        <div className="min-h-screen px-4 py-8 md:px-12 md:py-12">
+          <div className="mx-auto max-w-5xl">
+            {!isContributor && !regSuccess ? (
+              <section>
+                <p className="text-[10px] font-inter font-black uppercase tracking-[0.24em] text-primary">Author Studio</p>
+                <h1 className="mt-3 font-newsreader text-4xl font-black leading-none md:text-6xl">Complete your author profile</h1>
+                <p className="mt-4 max-w-2xl font-inter text-sm leading-6 text-black/60 dark:text-white/60">Your profile is used for editorial review and your article byline.</p>
+
+                <div className="mt-10 border-t-4 border-black pt-6 dark:border-white">
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">Full Name *</label>
+                      <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">Email</label>
+                      <input value={userEmail || ""} disabled className="mt-1 w-full border-2 border-black/15 bg-black/[0.03] px-4 py-3 font-inter text-sm text-black/45 dark:bg-white/5 dark:text-white/40" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">Phone (WhatsApp) *</label>
+                      <input type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+91 98765 43210" className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm placeholder:text-black/35 dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">Education</label>
+                      <input value={form.education} onChange={e => setForm({ ...form, education: e.target.value })} placeholder="e.g., BA Political Science" className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm placeholder:text-black/35 dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">College/University</label>
+                      <input value={form.college} onChange={e => setForm({ ...form, college: e.target.value })} placeholder="e.g., JNU, DU, IIIT" className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm placeholder:text-black/35 dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">Age</label>
+                      <input type="number" value={form.age} onChange={e => setForm({ ...form, age: e.target.value })} placeholder="25" className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm placeholder:text-black/35 dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">Gender</label>
+                      <select value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })} className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm dark:border-white/30 dark:bg-transparent dark:text-white">
+                        <option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="non-binary">Non-binary</option><option value="prefer-not-to-say">Prefer not to say</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60"><Linkedin className="mr-1 inline h-3 w-3" />LinkedIn</label>
+                      <input value={form.linkedin} onChange={e => setForm({ ...form, linkedin: e.target.value })} placeholder="linkedin.com/in/yourname" className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm placeholder:text-black/35 dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60"><Twitter className="mr-1 inline h-3 w-3" />X (Twitter)</label>
+                      <input value={form.twitter} onChange={e => setForm({ ...form, twitter: e.target.value })} placeholder="@yourhandle" className="mt-1 w-full border-2 border-black bg-white px-4 py-3 font-inter text-sm placeholder:text-black/35 dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="text-[9px] font-inter font-black uppercase tracking-widest text-black/60 dark:text-white/60">Short Bio</label>
+                      <textarea value={form.bio} onChange={e => setForm({ ...form, bio: e.target.value })} rows={4} placeholder="Tell us about your interests and expertise..." className="mt-1 w-full resize-none border-2 border-black bg-white px-4 py-3 font-inter text-sm placeholder:text-black/35 dark:border-white/30 dark:bg-transparent dark:text-white" />
+                    </div>
+                  </div>
+                  <button onClick={handleRegister} disabled={registering || !form.name || !form.phone} className="mt-8 bg-black px-8 py-4 text-xs font-inter font-black uppercase tracking-widest text-white transition-colors hover:bg-primary disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-primary dark:hover:text-white">
+                    {registering ? "Registering..." : "Register as Contributor"}
+                  </button>
+                  {registerError && <p className="mt-3 text-sm font-inter text-red-600 dark:text-red-400">{registerError}</p>}
+                </div>
+              </section>
+            ) : (
+              <section className="max-w-3xl py-10 md:py-20">
+                <Sparkles className="h-11 w-11 text-primary" />
+                <p className="mt-6 text-[10px] font-inter font-black uppercase tracking-[0.24em] text-primary">Author Studio</p>
+                <h1 className="mt-3 font-newsreader text-4xl font-black leading-none md:text-6xl">{regSuccess ? "Your contributor profile is ready." : `Welcome back, ${userName || "Contributor"}.`}</h1>
+                <p className="mt-5 font-inter text-sm leading-6 text-black/60 dark:text-white/60">Create a draft, follow its editorial review, and manage your contributor profile from one workspace.</p>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <Link href="/write/new" className="inline-flex items-center justify-center gap-2 bg-black px-7 py-4 text-xs font-inter font-black uppercase tracking-widest text-white hover:bg-primary dark:bg-white dark:text-black"><PenSquare className="h-4 w-4" /> Write new article</Link>
+                  <Link href="/write/dashboard" className="inline-flex items-center justify-center gap-2 border-2 border-black px-7 py-4 text-xs font-inter font-black uppercase tracking-widest hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black"><Eye className="h-4 w-4" /> View dashboard</Link>
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
+      </AuthorWorkspace>
+    );
+  }
 
   return (
     <>

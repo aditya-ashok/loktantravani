@@ -51,6 +51,8 @@ import {
   Upload,
   Bell,
   Send,
+  Share2,
+  Copy,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { SEED_POSTS } from "@/lib/seed-data";
@@ -79,6 +81,7 @@ const sidebarItems = [
   { id: "event-registrations", label: "Event Registrations", icon: Ticket },
   { id: "polls", label: "Polls", icon: BarChart3 },
   { id: "push-notifs", label: "Push Notifications", icon: Bell },
+  { id: "social-queue", label: "Social Queue", icon: Share2 },
   { id: "comments", label: "Comments", icon: MessageSquare },
   { id: "my-profile", label: "My Profile", icon: Users },
   { id: "card-studio", label: "Card Studio", icon: ImageIcon },
@@ -332,7 +335,7 @@ function UserSubmissionsPanel() {
 
   const fetchSubmissions = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/list-posts?status=all");
+      const res = await fetch(`/api/admin/list-posts?status=all&_t=${Date.now()}`);
       if (!res.ok) return;
       const data = await res.json();
       const subs = (data.posts || []).filter((p: Post) => p.status === "user-submitted" || p.status === "rejected");
@@ -360,13 +363,17 @@ function UserSubmissionsPanel() {
   const handleApprove = async (post: Post) => {
     setActionLoading(post.id);
     try {
-      await fetch("/api/admin/publish", {
+      const res = await fetch("/api/admin/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: post.id }),
       });
-      fetchSubmissions();
-    } catch { /* */ }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || "The article was not published.");
+      await fetchSubmissions();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "The article was not published.");
+    }
     setActionLoading(null);
   };
 
@@ -374,18 +381,13 @@ function UserSubmissionsPanel() {
     const reason = rejectReason[post.id] || "Please revise and resubmit.";
     setActionLoading(post.id);
     try {
-      // Update status to rejected with reason
-      await fetch(`https://firestore.googleapis.com/v1/projects/loktantravani-2d159/databases/(default)/documents/posts/${post.id}?updateMask.fieldPaths=status&updateMask.fieldPaths=rejectionReason&updateMask.fieldPaths=updatedAt`, {
-        method: "PATCH",
+      const res = await fetch("/api/admin/update-post", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fields: {
-            status: { stringValue: "rejected" },
-            rejectionReason: { stringValue: reason },
-            updatedAt: { stringValue: new Date().toISOString() },
-          },
-        }),
+        body: JSON.stringify({ id: post.id, status: "rejected", rejectionReason: reason }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || "The article was not rejected.");
       // Notify contributor
       const p = post as Post & { submittedByEmail?: string; submittedByName?: string };
       if (p.submittedByEmail) {
@@ -396,8 +398,10 @@ function UserSubmissionsPanel() {
         }).catch(() => {});
       }
       setShowRejectInput(null);
-      fetchSubmissions();
-    } catch { /* */ }
+      await fetchSubmissions();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "The article was not rejected.");
+    }
     setActionLoading(null);
   };
 
@@ -1328,9 +1332,12 @@ function ApprovalQueue() {
   const fetchDrafts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/list-posts?status=draft");
+      const res = await fetch(`/api/admin/list-posts?status=all&_t=${Date.now()}`);
+      if (!res.ok) throw new Error("Could not load the approval queue.");
       const data = await res.json();
-      const posts = (data.posts || []) as Post[];
+      const posts = ((data.posts || []) as Post[]).filter((post) =>
+        post.status === "draft" || post.status === "user-submitted"
+      );
       setDrafts(posts);
       // Extract existing review data
       const existingReviews: Record<string, { score: number; verdict: string; summary?: string; imageVerdict?: string }> = {};
@@ -1437,13 +1444,14 @@ function ApprovalQueue() {
   const handleApprove = async (id: string) => {
     setActionLoading(id);
     try {
-      await fetch("/api/admin/publish", {
+      const res = await fetch("/api/admin/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      setDrafts(prev => prev.filter(p => p.id !== id));
-      setSelected(prev => { const n = new Set(prev); n.delete(id); return n; });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || "The article was not published.");
+      await fetchDrafts();
     } catch (err) {
       alert("Failed to approve: " + String(err));
     }
@@ -1474,8 +1482,15 @@ function ApprovalQueue() {
     try {
       const ids = [...selected];
       if (action === "approve") {
-        const { updatePost } = await import("@/lib/firebase-service");
-        for (const id of ids) await updatePost(id, { status: "published" });
+        for (const id of ids) {
+          const res = await fetch("/api/admin/publish", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || `Could not publish ${id}.`);
+        }
       } else {
         await fetch("/api/admin/delete-posts", {
           method: "POST",
@@ -1483,8 +1498,7 @@ function ApprovalQueue() {
           body: JSON.stringify({ ids }),
         });
       }
-      setDrafts(prev => prev.filter(p => !selected.has(p.id)));
-      setSelected(new Set());
+      await fetchDrafts();
     } catch (err) {
       alert("Error: " + String(err));
     }
@@ -1495,12 +1509,16 @@ function ApprovalQueue() {
     if (!confirm(`Approve all ${drafts.length} drafts?`)) return;
     setActionLoading("all");
     try {
-      const { updatePost } = await import("@/lib/firebase-service");
       for (const draft of drafts) {
-        await updatePost(draft.id, { status: "published" });
+        const res = await fetch("/api/admin/publish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: draft.id }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error(data.error || `Could not publish ${draft.title}.`);
       }
-      setDrafts([]);
-      setSelected(new Set());
+      await fetchDrafts();
     } catch (err) {
       alert("Error: " + String(err));
     }
@@ -4899,6 +4917,276 @@ function PushNotificationsPanel() {
   );
 }
 
+// ─── Social Queue ────────────────────────────────────────────────
+type SocialCaptions = { instagram: string; reel: string; carousel: string; facebook: string; linkedin: string; x: string };
+type SocialPosted = Record<keyof SocialCaptions, boolean>;
+type SocialQueueItem = {
+  id: string;
+  postId: string;
+  title: string;
+  category: string;
+  slug: string;
+  imageUrl: string;
+  url: string;
+  captions: SocialCaptions;
+  posted: SocialPosted;
+  status: "pending" | "posted";
+  createdAt: string;
+};
+
+function SocialQueuePanel() {
+  const [items, setItems] = useState<SocialQueueItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"pending" | "posted" | "all">("pending");
+  const [saving, setSaving] = useState<string | null>(null);
+  const [regenerating, setRegenerating] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/admin/social-queue?status=${filter}&_t=${Date.now()}`);
+      const d = await r.json();
+      setItems((d.items || []) as SocialQueueItem[]);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => { load(); }, [load]);
+
+  function updateLocal(id: string, patch: Partial<SocialQueueItem>) {
+    setItems(prev => prev.map(it => it.id === id ? { ...it, ...patch } : it));
+  }
+
+  async function persist(id: string, patch: Record<string, unknown>) {
+    setSaving(id);
+    try {
+      await fetch(`/api/admin/social-queue`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...patch }),
+      });
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function regenerate(item: SocialQueueItem) {
+    setRegenerating(item.id);
+    try {
+      const r = await fetch("/api/admin/social-captions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.postId }),
+      });
+      const d = await r.json();
+      if (d.captions) {
+        updateLocal(item.id, { captions: d.captions });
+      }
+    } finally {
+      setRegenerating(null);
+    }
+  }
+
+  async function copyCaption(itemId: string, platform: keyof SocialCaptions, text: string) {
+    await navigator.clipboard.writeText(text);
+    setCopiedKey(`${itemId}:${platform}`);
+    setTimeout(() => setCopiedKey(null), 1600);
+  }
+
+  function togglePosted(item: SocialQueueItem, platform: keyof SocialPosted) {
+    const posted = { ...item.posted, [platform]: !item.posted[platform] };
+    const allDone = Object.keys(item.captions || {}).every(key => posted[key as keyof SocialPosted]);
+    const status: "pending" | "posted" = allDone ? "posted" : "pending";
+    updateLocal(item.id, { posted, status });
+    persist(item.id, { posted, status });
+  }
+
+  const platforms: Array<{ key: keyof SocialCaptions; label: string; hint: string }> = [
+    { key: "instagram", label: "Instagram", hint: "no link — say 'link in bio'" },
+    { key: "reel", label: "30-sec Reel", hint: "hook · facts · why it matters · CTA" },
+    { key: "carousel", label: "7-slide Carousel", hint: "ready-to-design slide copy" },
+    { key: "facebook", label: "Facebook", hint: "discussion-led; article link included" },
+    { key: "linkedin", label: "LinkedIn", hint: "professional; link at end" },
+    { key: "x", label: "X (Twitter)", hint: "under 260 chars total" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-3xl font-newsreader font-black uppercase mb-1 flex items-center gap-2">
+            <Share2 className="w-6 h-6 text-primary" /> Social Queue
+          </h2>
+          <p className="text-[10px] font-inter font-black opacity-40 uppercase tracking-widest">
+            Captions auto-generated on publish · review, edit, mark posted
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {(["pending", "posted", "all"] as const).map(f => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={cn(
+                "text-[10px] font-inter font-black uppercase tracking-widest px-3 py-2 border-2 border-black",
+                filter === f ? "bg-black text-white" : "bg-white hover:bg-black/5",
+              )}
+            >
+              {f}
+            </button>
+          ))}
+          <button
+            onClick={load}
+            className="text-[10px] font-inter font-black uppercase tracking-widest px-3 py-2 border-2 border-black bg-white hover:bg-black/5 flex items-center gap-1"
+          >
+            <RefreshCw className={cn("w-3 h-3", loading && "animate-spin")} /> Reload
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center gap-2 py-12 justify-center">
+          <Loader2 className="w-5 h-5 animate-spin text-primary" />
+          <span className="text-xs font-inter opacity-40">Loading queue…</span>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="bg-white border-2 border-dashed border-black/20 p-10 text-center">
+          <Share2 className="w-8 h-8 mx-auto opacity-30 mb-2" />
+          <p className="text-sm font-inter opacity-60">
+            Nothing {filter === "all" ? "" : filter} in the queue. Publish an article to fill this up.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {items.map(item => (
+            <div key={item.id} className="bg-white border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+              <div className="p-5 border-b-2 border-black flex items-start gap-4">
+                {item.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.imageUrl}
+                    alt=""
+                    className="w-24 h-24 object-cover border-2 border-black flex-shrink-0"
+                  />
+                ) : (
+                  <div className="w-24 h-24 bg-black/5 border-2 border-black flex-shrink-0 flex items-center justify-center">
+                    <ImageIcon className="w-6 h-6 opacity-30" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[9px] font-inter font-black uppercase tracking-widest bg-primary text-white px-2 py-0.5">
+                      {item.category || "post"}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[9px] font-inter font-black uppercase tracking-widest px-2 py-0.5 border",
+                        item.status === "posted"
+                          ? "bg-green-50 border-green-600 text-green-700"
+                          : "bg-yellow-50 border-yellow-600 text-yellow-700",
+                      )}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-newsreader font-black line-clamp-2">{item.title}</h3>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] font-inter opacity-40 hover:opacity-100 hover:text-primary break-all"
+                  >
+                    {item.url} ↗
+                  </a>
+                </div>
+                <button
+                  onClick={() => regenerate(item)}
+                  disabled={regenerating === item.id}
+                  className="text-[10px] font-inter font-black uppercase tracking-widest px-3 py-2 border-2 border-black bg-white hover:bg-black/5 flex items-center gap-1 disabled:opacity-40"
+                  title="Ask AI for a fresh set of captions"
+                >
+                  {regenerating === item.id ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3" />
+                  )}
+                  Regenerate
+                </button>
+              </div>
+
+              <div className="p-5 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                {platforms.map(({ key, label, hint }) => {
+                  const value = item.captions?.[key] || "";
+                  const isCopied = copiedKey === `${item.id}:${key}`;
+                  const isPosted = item.posted?.[key];
+                  return (
+                    <div key={key} className="border-2 border-black/10 p-3 flex flex-col">
+                      <div className="flex items-center justify-between mb-2">
+                        <div>
+                          <p className="text-[10px] font-inter font-black uppercase tracking-widest">{label}</p>
+                          <p className="text-[8px] font-inter opacity-40 uppercase">{hint}</p>
+                        </div>
+                        <label className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!!isPosted}
+                            onChange={() => togglePosted(item, key)}
+                            className="w-3 h-3 accent-green-600"
+                          />
+                          <span className="text-[9px] font-inter font-black uppercase tracking-widest">posted</span>
+                        </label>
+                      </div>
+                      <textarea
+                        value={value}
+                        onChange={e => updateLocal(item.id, { captions: { ...item.captions, [key]: e.target.value } })}
+                        className="w-full flex-1 min-h-[180px] text-xs font-inter p-2 border-2 border-black/10 focus:border-black outline-none resize-y bg-white"
+                      />
+                      <div className="flex items-center justify-between mt-2 gap-2">
+                        <span className="text-[9px] font-inter opacity-40">{value.length} chars</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => copyCaption(item.id, key, value)}
+                            className="text-[10px] font-inter font-black uppercase tracking-widest px-2 py-1 border-2 border-black bg-white hover:bg-black/5 flex items-center gap-1"
+                          >
+                            {isCopied ? (
+                              <>
+                                <CheckCircle className="w-3 h-3 text-green-600" /> Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" /> Copy
+                              </>
+                            )}
+                          </button>
+                          <button
+                            onClick={() => persist(item.id, { captions: item.captions })}
+                            disabled={saving === item.id}
+                            className="text-[10px] font-inter font-black uppercase tracking-widest px-2 py-1 border-2 border-black bg-black text-white hover:bg-black/80 flex items-center gap-1 disabled:opacity-40"
+                          >
+                            {saving === item.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Save className="w-3 h-3" />
+                            )}
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PollsPanel() {
   const [polls, setPolls] = useState<AdminPoll[]>([]);
   const [loading, setLoading] = useState(true);
@@ -7636,6 +7924,7 @@ export default function AdminPage() {
           {activeTab === "event-registrations" && <EventRegistrationsPanel />}
           {activeTab === "polls" && <PollsPanel />}
           {activeTab === "push-notifs" && <PushNotificationsPanel />}
+          {activeTab === "social-queue" && <SocialQueuePanel />}
           <div style={{ display: activeTab === "news-agent" ? "block" : "none" }}><DeepSearchAgentPanel /></div>
           <div style={{ display: activeTab === "caricature-bank" ? "block" : "none" }}><CaricatureBankPanel /></div>
           {activeTab === "poster-studio" && <PosterStudio />}

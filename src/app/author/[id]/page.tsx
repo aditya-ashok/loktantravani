@@ -56,7 +56,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ id: str
   const author = AUTHORS.find((a) => a.name === authorName);
 
   // Fetch author's articles from Firestore
-  const allPosts = await getPosts("published", 200);
+  const allPosts = await getPosts("published", 1000);
   const authorPosts = allPosts.filter((p) => p.author === authorName);
 
   const totalViews = authorPosts.reduce((sum, p) => sum + (p.viewCount || 0), 0);
@@ -191,6 +191,11 @@ export default async function AuthorPage({ params }: { params: Promise<{ id: str
                     {author.social.instagram && (
                       <a href={author.social.instagram} target="_blank" rel="noopener noreferrer me" className="text-[10px] font-inter font-bold uppercase tracking-widest text-[var(--nyt-gray)] hover:text-primary border border-black/20 dark:border-white/20 px-3 py-1.5 transition-colors">
                         Instagram
+                      </a>
+                    )}
+                    {author.social.facebook && (
+                      <a href={author.social.facebook} target="_blank" rel="noopener noreferrer me" className="text-[10px] font-inter font-bold uppercase tracking-widest text-[var(--nyt-gray)] hover:text-primary border border-black/20 dark:border-white/20 px-3 py-1.5 transition-colors">
+                        Facebook
                       </a>
                     )}
                     {author.social.youtube && (

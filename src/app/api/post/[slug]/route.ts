@@ -21,7 +21,12 @@ export async function GET(
       return NextResponse.json({ post: null }, { status: 404 });
     }
 
-    return NextResponse.json({ post: results[0] }, {
+    const post = results[0];
+    if (post.status !== "published") {
+      return NextResponse.json({ post: null }, { status: 404 });
+    }
+
+    return NextResponse.json({ post }, {
       headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=3600" },
     });
   } catch (error) {

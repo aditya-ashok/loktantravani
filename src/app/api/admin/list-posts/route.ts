@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { unauthorized, verifyAuth } from "@/lib/api-auth";
 
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "loktantravani-2d159";
 const API_KEY = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "";
@@ -46,6 +47,13 @@ function fromFsValue(v: FsValue): unknown {
 export async function GET(req: NextRequest) {
   try {
     const status = req.nextUrl.searchParams.get("status") || "all";
+
+    // Public site surfaces may read published posts only. Drafts, rejected
+    // items, and contributor submissions are for the Admin review queue.
+    if (status !== "published") {
+      const auth = await verifyAuth(req);
+      if (!auth.authorized) return unauthorized(auth.error);
+    }
 
     // Build structured query
     const filters: Record<string, unknown>[] = [];

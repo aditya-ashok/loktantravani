@@ -37,6 +37,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: post.title,
     description: post.summary?.slice(0, 160),
     authors: [{ name: post.author }],
+    creator: post.author,
+    publisher: "LoktantraVani",
+    category: post.category,
+    keywords: post.tags?.length ? post.tags : [post.category, "India", "LoktantraVani"],
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+    },
     openGraph: {
       title: post.title,
       description: post.summary?.slice(0, 160),
